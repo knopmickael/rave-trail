@@ -1,48 +1,83 @@
-# Estratégia do BOT — busca do combo de maior dano
+# Estratégia do BOT — planejamento adversarial
 
 ## Fonte e alcance
 
-`planEnemyTurn`, em `shared/src/core/battle.ts`, é uma função pura, hardcoded e determinística. O mesmo código atende todos os personagens, encontros da campanha e batalhas rápidas. O conjunto de habilidades, a composição das equipes e o estado da partida determinam o resultado.
+`planEnemyTurn`, em `shared/src/core/battle-ai.ts` e exportado por `battle.ts`, é
+puro e determinístico. Campanha e Batalha rápida usam o mesmo planejador sobre o
+snapshot autoritativo, incluindo habilidades editadas pelo CMS. A IA dispõe das
+mesmas ações, energia, alvos e regras do jogador.
 
-A busca cobre o **combo do turno atual**, com até uma ação por personagem que estava vivo no início do turno. Cada turno extra tem um novo planejamento pelo servidor, com a mesma pausa e as mesmas regras da batalha.
+## Enumeração e objetivo
 
-## Enumeração e validade
+- Enumera o combo atual inteiro: ordem dos personagens, habilidades, alvos,
+  retenções intermediárias e encerramento em qualquer prefixo, inclusive passar.
+- Simula com `previewActions`/`executeTurn`, incluindo cura, drenagem, Guarda,
+  invulnerabilidade, queimadura, reflexão, concentração, bloqueios, sangramento,
+  turnos extras e transformação. Um ressuscitado só pode agir no próximo turno.
+- Quando pode encerrar imediatamente a partida, escolhe uma finalização com o
+  menor número de ações, antes de buscar preparações futuras.
+- Fora disso, busca vitória e sobrevivência ao contra-ataque. Cura, proteção,
+  ressurreição, controle ou preparação podem valer mais do que dano imediato.
 
-- Considera todas as ordens de personagens, habilidades disponíveis e alvos válidos.
-- Avalia também encerrar o combo em qualquer prefixo, inclusive passar sem ações.
-- Pode reter energia com um ou mais personagens antes de uma habilidade que ainda não era pagável.
-- Reexecuta cada prefixo contra o estado inicial por `previewActions`, respeitando custos sequenciais, teto de energia, Guarda, HP, efeitos e fim da batalha.
-- Não agenda ações de um personagem ressuscitado no mesmo turno. Esse personagem não estava entre os atores vivos inicialmente.
-- Evita continuar a fila após o resultado e direcionar novos ataques a alvos já derrotados.
+## Avaliação estratégica
 
-## Comparação dos combos
+O valor de cada combatente considera HP, potencial ofensivo e suporte de seu
+conjunto de habilidades, custo de energia e efeitos ativos. Assim, a IA pode
+concentrar dano numa ameaça importante em vez de gastar turnos eliminando um alvo
+fraco e inofensivo. O potencial intrínseco não diminui só porque a equipe eliminou
+um adversário: isso evita premiar artificialmente a manutenção de inimigos vivos.
 
-Os critérios são comparados **em ordem**, sem somar suporte ao dano:
+A avaliação inclui energia restante, ações extras, bônus de dano, defesa, cura
+vinculada ao escudo, proteção contra morte, reflexão, queimadura, concentração e
+perda temporária de ações. Os resultados reais do motor prevalecem sobre esses
+valores heurísticos.
 
-1. **Maior dano efetivo total:** diferença entre o HP inicial e final dos adversários. Ataques em área somam o HP removido de todos os alvos; sobre-dano não é pontuado.
-2. Mais adversários derrotados, quando o dano total é igual.
-3. Se o combo já encerra a batalha, menor número de ações para chegar ao resultado.
-4. Mais aliados ressuscitados.
-5. Mais turnos extras obtidos.
-6. Mais HP recuperado pela própria equipe, incluindo drenagem e recuperação limitada ao máximo.
-7. Maior ganho de duração/cobertura de Guarda.
-8. Mais energia restante.
-9. Menos ações, se todos os benefícios anteriores forem iguais.
+## Busca e limites de cálculo
 
-Essa comparação lexicográfica garante que um único ponto adicional de dano vence qualquer quantidade de cura ou proteção. Empates completos mantêm a primeira sequência encontrada na ordem estável dos slots, habilidades e alvos, sem sorteio.
+O aprofundamento iterativo considera até **nove combos**, alternando maximização
+e minimização conforme o lado realmente ativo — turnos extras não entregam a vez
+ao adversário. A busca usa poda alfa-beta e memoriza resultados exatos; limites
+de uma janela podada não são reutilizados como se fossem resultados exatos.
 
-Por exemplo: com Ravi, Doko e Anna e 15 de energia, reter energia permite uma Varredura tática de Anna que remove 45 HP dos três alvos cheios, superando dois golpes simples que removem 40 HP. Com energia zerada, a busca encontra duas retenções antes da Varredura.
+Após enumerar um turno, conserva até 12 candidatos, combinando as melhores
+avaliações com diversidade de efeitos e alvos concretos. Entre turnos normalmente
+aprofunda quatro respostas; finais com até três combatentes vivos podem explorar
+até 12. As folhas consideram a melhor avaliação da enumeração completa do turno.
 
-## Reaproveitamento de estados
+O orçamento é de **80 mil simulações** e **80 mil nós de busca** por
+decisão. A enumeração completa do turno atual é garantida, mesmo se consumir o
+orçamento. O planejador mantém a última análise concluída quando um limite é
+atingido, sem publicar uma iteração parcial. O orçamento é por operações, não por
+tempo de relógio, preservando decisões reproduzíveis.
 
-A busca memoriza os atores que já agiram, energia, turnos extras, resultado e HP/Guarda das duas equipes. Prefixos que chegam ao mesmo estado com os mesmos atores usados têm as mesmas continuações e precisam ser explorados apenas uma vez. Esse reaproveitamento não limita a lista de habilidades, sorteia amostras ou corta a busca por orçamento de tempo.
+As chaves de cache representam as durações relativas dos efeitos e o estado
+relevante do combate. Posições equivalentes podem ser reutilizadas mesmo quando
+seus números absolutos de turno diferem. Cada decisão mantém seus próprios caches.
 
-## Verificação
+## Verificação e comparação
 
-Validação desta entrega: **234 testes gerais**, **57 testes com PostgreSQL**, checagem de tipos por camada e build aprovados.
+Os testes cobrem oportunidades imediatas contra uma referência independente,
+ações legais, energia, cura, proteção, ressurreição, alvos importantes, planejamento
+de concentração até o golpe decisivo, reflexão fatal, queimadura, relógios relativos,
+imutabilidade e determinismo. A integração PostgreSQL verifica que o combo salvo
+é executado após a pausa do BOT, inclusive com consultas concorrentes.
 
-- Cenários dirigidos cobrem retenções intermediárias, distribuição de energia, ataques em área, escolha de alvos, Guarda, sobre-dano, eliminações, suporte, ressurreição, fim da batalha e ações sem benefício.
-- Uma referência independente atribui uma ação (ou passar) a cada ator e enumera as permutações. O dano do planejador é comparado ao máximo dessa referência em 20 cenários de equipes, energia, HP e proteção.
-- Testes de imutabilidade e determinismo verificam o snapshot e as definições de habilidades.
-- A integração com PostgreSQL confere que o combo ótimo persistido é o mesmo executado após a pausa do BOT e que consultas concorrentes não duplicam a resolução.
-- Medição local de 340 planejamentos, em 17 cenários: média de aproximadamente **2,5 ms**, percentil 95 de **14,8 ms** e máximo observado de **16,7 ms**. São medições dessa execução, não um limite de tempo aplicado à busca.
+Para comparar com o planejador anterior:
+
+```powershell
+npm run benchmark:ai
+# Ou outra referência Git compatível:
+npm run benchmark:ai -- --baseline f8dea37
+```
+
+O benchmark usa 24 posições fixas dos seis primeiros confrontos da campanha 1,
+quatro combinações de HP/energia e o mesmo controlador adversário. As duas versões
+usam o catálogo e as regras atuais; só a escolha de ações muda. O limite é de 30
+combos por partida e os resultados são emitidos como JSON.
+
+Na comparação local desta implementação: **17 vitórias do BOT antigo e 19 do
+atual**, três vitórias recuperadas e uma posição que regrediu, com dois
+confrontos inacabados em cada versão. Foram medidas 195 decisões da versão nova:
+mediana de aproximadamente 1.019 ms, p95 de 1.287 ms e máximo de 1.460 ms. Esses números
+descrevem essa execução e essas posições; não são garantia de vitória ou limites
+de latência para outros catálogos, estados ou máquinas.

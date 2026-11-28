@@ -28,6 +28,7 @@
     "typecheck": "tsc -p frontend/tsconfig.json && tsc -p backend/tsconfig.json && tsc -p shared/tsconfig.json && tsc -p tsconfig.json && tsc -p cms/tsconfig.json",
     "test": "vitest run --config config/vitest.config.ts",
     "test:watch": "vitest --config config/vitest.config.ts",
+    "benchmark:ai": "node --import tsx tools/benchmark-battle-ai.mjs",
     "test:db": "vitest run --config config/vitest.db.config.ts",
     "test:architecture": "vitest run --config config/vitest.config.ts tools/architecture.test.ts",
     "smoke:production": "node tools/smoke-production.mjs",

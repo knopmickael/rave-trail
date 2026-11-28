@@ -139,11 +139,11 @@ Cada turno tem 45 segundos; a IA espera 7 segundos antes de agir. A energia prev
 
 ### Estratégia do BOT
 
-Campanha e Batalha rápida usam o mesmo planejador **hardcoded, determinístico e sem LLM**, em `shared/src/core/battle.ts`. Ele enumera os combos legais do turno, incluindo a ordem dos personagens, habilidades, alvos, retenções intermediárias de energia e a possibilidade de passar ou usar menos ações.
+Campanha e Batalha rápida usam o mesmo planejador **determinístico e sem LLM**, em `shared/src/core/battle-ai.ts`, exportado pelo motor. Ele enumera os combos legais do turno e busca respostas adversárias com aprofundamento iterativo de até nove combos, respeitando ordem das ações, alvos, retenções de energia e turnos extras.
 
-O critério principal é o **dano efetivo total**: HP realmente removido de todos os adversários, após Guarda e limitado ao HP disponível. Nenhuma cura, proteção ou outro suporte pode compensar um combo que cause menos dano. Em empate, considera eliminações e benefícios de suporte/recursos; ao poder encerrar a batalha, evita ações extras desnecessárias.
+O objetivo é **buscar a vitória na partida**, avaliando a importância dos atacantes e suportes, sobrevivência, recursos e efeitos ativos. Pode trocar dano imediato por uma defesa ou preparação que vença a sequência de turnos. Finalizações imediatas continuam tendo prioridade e evitam ações desnecessárias.
 
-Cada prefixo é validado pelo mesmo `previewActions` usado pelo jogador. Estados equivalentes são reaproveitados para reduzir o cálculo. Cada turno extra é planejado novamente a partir do estado oficial. Detalhes dos critérios e testes: [docs/bot-strategy.md](docs/bot-strategy.md).
+Cada prefixo é validado pelo mesmo motor usado pelo jogador. Estados equivalentes são reaproveitados e o cálculo tem orçamento determinístico, mantendo a última análise completa. Cada turno extra recebe um novo plano. Critérios, testes e benchmark reproduzível: [docs/bot-strategy.md](docs/bot-strategy.md).
 
 ### Batalha rápida e áudio
 
