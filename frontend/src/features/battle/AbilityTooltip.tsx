@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { AbilityDefinition } from '@game/content/abilities';
 import { useI18n } from '../../i18n/LanguageProvider';
 
@@ -47,9 +48,9 @@ export function AbilityTooltip({ ability, children, focusable = false, extra, re
     onPointerDownCapture={clicked} onClickCapture={clicked}
     onKeyDown={(event) => { if (event.key === 'Escape') clicked(); }}>
     {children}
-    {position && <span id={id} role="tooltip" className="ability-tooltip" style={position}>
+    {position && createPortal(<span id={id} role="tooltip" className="ability-tooltip" style={position}>
       <strong>{text(ability.name)}</strong><span>{text(ability.description)}</span><span>{t('Custo: {cost} de energia', { cost: ability.energyCost })}</span>
       {extra && <span>{extra}</span>}
-    </span>}
+    </span>, document.body)}
   </span>;
 }

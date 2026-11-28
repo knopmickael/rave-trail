@@ -70,3 +70,20 @@ it('permite consultar uma habilidade inimiga desabilitada com o mouse após 250 
   expect(screen.getByRole('tooltip')).toHaveTextContent('Guarda');
   expect(button).toBeDisabled();
 });
+
+it.each(['ally', 'enemy'])('mantém os detalhes fora do contêiner visual de %s derrotado sem habilitar sua habilidade', async (side) => {
+  const view = render(<section className={side === 'enemy' ? 'battle-team--enemy' : ''}>
+    <div className="fighter-row--defeated"><div className="fighter-skill-area" style={{ filter: 'grayscale(1)', opacity: .3 }}>
+      <AbilityTooltip ability={abilities.guard} resetKey="0" focusable><button disabled>Habilidade derrotada</button></AbilityTooltip>
+    </div></div>
+  </section>);
+  const button = screen.getByRole('button', { name: 'Habilidade derrotada' });
+  fireEvent.mouseOver(button); await advance(250);
+  const tooltip = screen.getByRole('tooltip');
+  expect(tooltip).toHaveTextContent('Guarda');
+  expect(view.container.querySelector('.fighter-skill-area')).not.toContainElement(tooltip);
+  expect(view.container.querySelector('.ability-tooltip-anchor')).toHaveAttribute('aria-describedby', tooltip.id);
+  expect(button).toBeDisabled();
+  view.unmount();
+  expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+});
