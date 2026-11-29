@@ -10,6 +10,8 @@ export default defineConfig({
     include: ['backend/src/**/*.test.ts', 'frontend/src/**/*.test.tsx', 'cms/src/**/*.test.tsx', 'tools/**/*.test.ts'],
     exclude: ['backend/src/**/*.db.test.ts'],
     environment: 'node',
+    // As simulações da IA são CPU-bound; muitos workers causam timeouts por contenção.
+    maxWorkers: 2,
     restoreMocks: true,
   },
 });
