@@ -9,7 +9,7 @@ export const image = z.string().max(2048).refine((value) => /^\/media\/[\w\-./%]
 const amount = integer(1, 10000);
 const teamTurns = integer(1, 20);
 export const effectSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('damage'), amount }).strict(), z.object({ kind: z.literal('heal'), amount }).strict(),
+  z.object({ kind: z.literal('damage'), amount, energyDrain: integer(0, 100).optional() }).strict(), z.object({ kind: z.literal('heal'), amount }).strict(),
   z.object({ kind: z.literal('drain'), amount }).strict(), z.object({ kind: z.literal('revive'), hpRatio: z.number().min(0.01).max(1) }).strict(),
   z.object({ kind: z.literal('guard'), reduction: amount, teamTurns, healPerTurn: integer(0, 10000).optional() }).strict(),
   z.object({ kind: z.literal('dispel-shields') }).strict(),
@@ -23,6 +23,7 @@ export const effectSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('burn'), teamTurns }).strict(),
   z.object({ kind: z.literal('damage-reflection'), percent: integer(1, 100), teamTurns }).strict(),
   z.object({ kind: z.literal('concentration'), teamTurns }).strict(),
+  z.object({ kind: z.literal('death-curse'), teamTurns }).strict(),
 ]);
 const abilityShape = {
   id, name: text, description, energyCost: integer(0, 100),
@@ -34,7 +35,7 @@ export const configSchema = z.object({ energyCost: abilityShape.energyCost, targ
     const allowed = effect.kind === 'restore-energy' || effect.kind === 'extra-turn' ? ['team']
       : effect.kind === 'revive' ? ['defeated-ally']
       : effect.kind === 'concentration' ? ['self']
-      : ['damage', 'drain', 'bleed', 'burn', 'attack-block', 'ability-block', 'dispel-shields'].includes(effect.kind) ? ['enemy', 'all-enemies']
+      : ['damage', 'drain', 'bleed', 'burn', 'death-curse', 'attack-block', 'ability-block', 'dispel-shields'].includes(effect.kind) ? ['enemy', 'all-enemies']
       : ['ally', 'self', 'all-allies'];
     if (!allowed.includes(ability.target)) ctx.addIssue({ code: 'custom', path: ['effects'], message: `${effect.kind}: alvo incompatível (${allowed.join(', ')}).` });
   }

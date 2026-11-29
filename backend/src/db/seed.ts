@@ -54,7 +54,7 @@ export async function seedCatalog(client: PoolClient): Promise<void> {
       name = EXCLUDED.name, version = EXCLUDED.version, description = EXCLUDED.description,
       portrait_path = EXCLUDED.portrait_path, illustration_path = EXCLUDED.illustration_path, roster_order = EXCLUDED.roster_order,
        unlock_condition = EXCLUDED.unlock_condition, unlock_rule = COALESCE(units.unlock_rule,EXCLUDED.unlock_rule)`,
-    [unit.id, unit.characterId, unit.name, unit.version, unit.description, unit.maxHp, unit.portrait, unit.illustration, JSON.stringify(unit.unlock), rosterOrders.get(unit.id), true,
+    [unit.id, unit.characterId, unit.name, unit.version, unit.description, unit.maxHp, unit.portrait, unit.illustration, JSON.stringify(unit.unlock), rosterOrders.get(unit.id), unit.enabled ?? true,
       JSON.stringify(battleUnlockRules.find((rule) => rule.unitId === unit.id) ?? null)]);
     for (const [slot, abilityId] of unit.abilityIds.entries()) {
       await client.query('INSERT INTO unit_abilities (unit_id, slot_index, ability_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [unit.id, slot, abilityId]);

@@ -29,7 +29,7 @@ export function CharacterUnlocks({ onBack, onSessionExpired }: {
     return () => { active = false; };
   }, [attempt, onSessionExpired]);
 
-  const missions = visibleRosterUnits(data?.characters ?? [], progress?.completedEncounters).filter((unit) => unit.kind !== 'premium');
+  const missions = visibleRosterUnits(data?.characters ?? [], progress).filter((unit) => unit.kind !== 'premium');
 
   return <main className="unlocks-page">
     <header className="roster-header">

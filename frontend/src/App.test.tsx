@@ -438,6 +438,7 @@ it('detecta inglês no navegador e troca o idioma do formulário e do erro sem p
 });
 
 it('troca para inglês nas configurações e localiza personagens, missões e campanha preservando nomes do jogador e IDs', async () => {
+  vi.mocked(api.progress).mockResolvedValue({ ...createInitialProgress(), revealedUnitIds: units.map((unit) => unit.id) });
   vi.mocked(api.session).mockResolvedValue({ id: '1', email: 'player@example.com', name: 'Guarda' });
   vi.mocked(api.setTeamSlot).mockResolvedValue(['protagonist-main-base', null, null]);
   const user = userEvent.setup();

@@ -257,6 +257,30 @@ it('mostra queimadura, reflexão e concentração com os ícones de origem e blo
   expect(endTurn()).toBeEnabled();
 });
 
+it.each(['heal', 'internal-strength', 'divine-boon', 'damage-reflection'] as const)('desabilita o aliado queimado na seleção de alvo de %s', async (id) => {
+  const record = initial(); record.state.teams.player.energy = 100;
+  Object.assign(record.state.teams.player.units[0], { burnExpiresAt: 4, burnAbilityId: 'wolfs-howl' });
+  record.state.teams.player.units[1].abilityIds = [id];
+  render(<BattleScreen initialBattle={record} title="Batalha" {...handlers()} />);
+  const user = userEvent.setup();
+  await user.click(skill(abilities[id].name, 'Doko de Berdal'));
+  expect(screen.getByRole('button', { name: 'Personagem: Ravi de Berdal' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Alvo: Anna de Berdal' })).toBeEnabled();
+});
+
+it('informa o prazo da maldição e conta a Guarda pelos turnos inimigos', async () => {
+  const record = initial();
+  Object.assign(record.state.teams.player.units[0], { guardExpiresAt: 99, guardExpiresAfterEnemyTurn: 2,
+    curses: [{ casterId: 'enemy-0', abilityId: 'fenix-curse', casterDefeats: 0, expiresAfterTeamTurn: 5 }] });
+  render(<BattleScreen initialBattle={record} title="Batalha" {...handlers()} />);
+  const user = userEvent.setup();
+  await user.hover(screen.getByRole('img', { name: 'Efeito ativo: Guarda' }));
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('2 turno(s) inimigo(s) restantes.');
+  await user.unhover(screen.getByRole('img', { name: 'Efeito ativo: Guarda' }));
+  await user.hover(screen.getByRole('img', { name: 'Efeito ativo: maldição' }));
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('Eliminado ao fim de 5 turno(s) da equipe se o invocador sobreviver.');
+});
+
 it('mantém a batalha visível na escolha de alvo, sem opção de cancelar, e destaca o inimigo selecionável', async () => {
   const user = userEvent.setup();
   render(<BattleScreen initialBattle={initial()} title="Batalha" {...handlers()} />);

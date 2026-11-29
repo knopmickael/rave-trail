@@ -68,6 +68,7 @@ export type UnlockCondition =
   | { readonly kind: 'premium' | 'battle-wins'; readonly description: string };
 
 export interface UnitDefinition {
+  readonly enabled?: boolean;
   readonly id: string;
   readonly characterId: string;
   readonly name: string;
@@ -236,6 +237,7 @@ export const units: readonly UnitDefinition[] = [
     }),
     portrait: `/media/characters/02/${character.id}-face.png`,
     illustration: `/media/characters/02/${character.id}.png`,
+    ...(character.id === 'maga-artemis' ? { enabled: false } : {}),
   })),
 ];
 

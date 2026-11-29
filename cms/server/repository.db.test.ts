@@ -103,6 +103,7 @@ it('reordena confrontos em transação e usa campanhas, habilidades e desbloquei
   expect((await repo.catalog()).encounters.filter((e) => e.campaignId === campaign.id).map((e) => e.id)).toEqual([b.id, a.id]);
   await repo.save('abilities', { ...abilities['simple-strike'], id: 'cms-test-ability', effects: [{ kind: 'damage', amount: 27 }] }, true);
   await repo.save('characters', { ...character(), abilityIds: ['cms-test-ability', 'guard', 'retain-energy', 'heal'] }, true);
+  await repo.save('encounters', { ...a, position: 2, enemyUnitIds: ['cms-test-character'] }, false);
   const user = await player();
   expect((await game.getCampaigns(user.id)).find((c) => c.id === campaign.id)).toMatchObject({ available: true, mapBackground: campaign.mapBackground });
   expect((await game.getCharacterUnlocks(user.id)).characters.find((c) => c.id === 'cms-test-character')).toMatchObject({ campaignAvailable: false, unlocked: false, revealRequirement: 'Finalize a batalha 2 da campanha 100' });
@@ -208,7 +209,7 @@ it('uma missão revelada após batalha específica não conta vitórias anterior
   const e = { ...encounter('cms-test-battle-a', 1), enemyUnitIds: [c.id] };
   await repo.save('encounters', e, false);
   const user = await player();
-  const state = { teams: { player: { units: [{ unitId: 'protagonist-main-base' }] }, enemy: { units: [{ unitId: 'road-raider-1-base' }] } } };
+  const state = { teams: { player: { units: [{ unitId: 'protagonist-main-base' }] }, enemy: { units: [{ unitId: c.id }] } } };
   await pool.query(`INSERT INTO battles (id,user_id,encounter_id,state,status,mode,updated_at) VALUES
     ($1,$2,NULL,$3,'victory','quick','2026-11-01T10:00:00Z'), ($4,$2,$5,$3,'victory','campaign','2026-11-01T12:00:00Z')`,
   [randomUUID(), user.id, JSON.stringify(state), randomUUID(), e.id]);

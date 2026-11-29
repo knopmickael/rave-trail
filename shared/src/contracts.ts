@@ -13,6 +13,7 @@ export interface PlayerProgress {
   selectedTeam: TeamSlots;
   availablePathIds: string[];
   missionProgressResets?: Record<string, string>;
+  revealedUnitIds?: string[];
 }
 
 export function createInitialProgress(): PlayerProgress {
@@ -24,6 +25,7 @@ export function createInitialProgress(): PlayerProgress {
     unlockedUnitIds: starters,
     selectedTeam: [null, null, null],
     availablePathIds: ['path-1'],
+    revealedUnitIds: [...QUICK_BATTLE_ALWAYS_UNIT_IDS].sort(),
   };
 }
 export type TeamSlots = [string | null, string | null, string | null];
@@ -58,6 +60,6 @@ export type CharacterUnlockProgress = Pick<UnitDefinition, 'id' | 'name' | 'port
 export interface CharacterUnlockData {
   characters: readonly CharacterUnlockProgress[];
 }
-import { STARTER_UNIT_IDS } from './content/units.js';
+import { STARTER_UNIT_IDS, QUICK_BATTLE_ALWAYS_UNIT_IDS } from './content/units.js';
 import type { NarrativeCharacter, UnitDefinition } from './content/units.js';
 import type { AbilityDefinition } from './content/abilities.js';

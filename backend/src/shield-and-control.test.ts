@@ -22,7 +22,7 @@ function initial() {
 }
 const round = (state: BattleState) => executeTurn(executeTurn(state, []).state, []).state;
 
-it('Proteção divina protege imediatamente e cura exatamente nos três próximos turnos da equipe', () => {
+it('Proteção divina protege imediatamente e cura ao fim dos três próximos turnos inimigos', () => {
   const state = initial();
   state.teams.player.units.forEach((unit, index) => { unit.hp = [40, 95, 0][index]; });
   const before = structuredClone(state);
@@ -42,11 +42,17 @@ it('Proteção divina protege imediatamente e cura exatamente nos três próximo
   expect(battle.teams.player.units[0].hp).toBe(60);
 });
 
-it('renovar Proteção divina não acumula cura e turnos extras consomem sua duração', () => {
+it('renovar Proteção divina não acumula cura e somente turnos extras inimigos consomem sua duração', () => {
   let battle = initial();
   battle.teams.player.units[0].hp = 20;
   battle = previewActions(battle, [action('player-0', divine.id), action('player-1', divine.id)]).state;
   battle.teams.player.extraTurns = 3;
+  for (let i = 0; i < 4; i++) {
+    battle = executeTurn(battle, []).state;
+    expect(battle.teams.player.units[0].hp).toBe(20);
+    expect(battle.teams.player.units[0].guardExpiresAt).not.toBeNull();
+  }
+  battle.teams.enemy.extraTurns = 2;
   for (const hp of [30, 40, 50]) {
     battle = executeTurn(battle, []).state;
     expect(battle.teams.player.units[0].hp).toBe(hp);

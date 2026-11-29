@@ -1,6 +1,14 @@
 // Display-only translations of canonical game content. Names/IDs in commands,
 // saved progress, media paths and combat state are never changed.
 export const content: Readonly<Record<string, string>> = {
+  'Maldição da Fenix': 'Phoenix Curse',
+  'Impacto Bazooka': 'Bazooka Impact',
+  'Amaldiçoa um inimigo: se o invocador não for eliminado até o fim dos próximos 5 turnos da equipe amaldiçoada, o alvo é eliminado instantaneamente, ignorando HP, escudos e proteções. Eliminar o invocador cancela a maldição.': 'Curses an enemy: if the caster survives until the end of the cursed team’s next 5 turns, the target is instantly defeated, ignoring HP, shields and protections. Defeating the caster cancels the curse.',
+  'Causa 25 de dano a cada inimigo vivo e remove 10 de energia da equipe adversária por alvo que perder HP com o ataque, incluindo golpes fatais.': 'Deals 25 damage to each living enemy and removes 10 energy from the opposing team per target that loses HP, including lethal hits.',
+  'Protege o próprio usuário: reduz 10 de dano por golpe durante os próximos 2 turnos da equipe inimiga. Não acumula redução.': 'Protects the user: reduces damage by 10 per hit during the enemy team’s next 2 turns. Damage reduction does not stack.',
+  'Aplica Guarda a todos os aliados vivos: reduz 10 de dano por golpe durante os próximos 2 turnos da equipe inimiga. Não acumula redução.': 'Applies Guard to all living allies: reduces damage by 10 per hit during the enemy team’s next 2 turns. Damage reduction does not stack.',
+  'Protege todos os aliados vivos: reduz 10 de dano por golpe e cura 10 HP ao encerrar cada um dos próximos 3 turnos da equipe inimiga. A última cura acontece antes da expiração do escudo. Não acumula redução nem cura.': 'Protects all living allies: reduces damage by 10 per hit and restores 10 HP at the end of each of the enemy team’s next 3 turns. The last heal occurs before the shield expires. Reduction and healing do not stack.',
+  'Causa 25 de dano a um inimigo, remove Guarda e Invulnerabilidade e provoca queimadura, impedindo curas e novos fortalecimentos pelos próximos 3 turnos da equipe dele.': 'Deals 25 damage to an enemy, removes Guard and Invulnerability and inflicts burn, preventing healing and new buffs for that team’s next 3 turns.',
   'Ravi de Berdal': 'Ravi de Berdal',
   'Doko de Berdal': 'Doko de Berdal',
   'Anna de Berdal': 'Anna de Berdal',

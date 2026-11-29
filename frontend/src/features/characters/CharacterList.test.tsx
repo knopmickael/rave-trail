@@ -21,7 +21,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(api.progress).mockResolvedValue(createInitialProgress());
+  vi.mocked(api.progress).mockResolvedValue({ ...createInitialProgress(), revealedUnitIds: units.filter((unit) => !SECOND_CAMPAIGN_CHARACTERS.some((second) => second.id === unit.id)).map((unit) => unit.id) });
   vi.mocked(api.catalog).mockResolvedValue({ units, characters: Object.values(narrativeCharacters), abilities: Object.values(abilities) });
   vi.mocked(api.setTeamSlot).mockResolvedValue([null, null, null]);
 });
@@ -66,12 +66,13 @@ it('destaca a thumb clicada e apresenta as quatro habilidades do personagem à d
 });
 
 it('exibe todo o catálogo do banco sem textos auxiliares e com os novos inimigos bloqueados', async () => {
-  vi.mocked(api.progress).mockResolvedValue({ ...createInitialProgress(), completedEncounters: [FINAL_ENCOUNTER_ID] });
+  vi.mocked(api.progress).mockResolvedValue({ ...createInitialProgress(), completedEncounters: [FINAL_ENCOUNTER_ID], revealedUnitIds: units.map((unit) => unit.id) });
   renderList();
   await screen.findByRole('button', { name: 'Selecionar Ravi de Berdal' });
   const catalog = screen.getByRole('region', { name: 'Catálogo de personagens' });
-  expect(within(catalog).getAllByRole('button')).toHaveLength(units.length);
-  expect(within(catalog).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(units.map((unit) => `Selecionar ${unit.name}${unit.unlock.kind === 'starter' ? '' : ' — bloqueado'}`));
+  const enabled = units.filter((unit) => unit.enabled !== false);
+  expect(within(catalog).getAllByRole('button')).toHaveLength(enabled.length);
+  expect(within(catalog).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(enabled.map((unit) => `Selecionar ${unit.name}${unit.unlock.kind === 'starter' ? '' : ' — bloqueado'}`));
   expect(within(catalog).getByRole('button', { name: 'Selecionar Doko de Berdal' })).toBeEnabled();
   expect(within(catalog).getByRole('button', { name: 'Selecionar Anna de Berdal' })).toBeEnabled();
   expect(within(catalog).getByRole('button', { name: 'Selecionar Drak de Pontes — bloqueado' })).toBeEnabled();
@@ -90,31 +91,31 @@ it.each([{ completed: [] }, { completed: Array.from({ length: 6 }, (_, i) => `pa
   renderList();
   await screen.findByRole('button', { name: 'Selecionar Ravi de Berdal' });
   const catalog = screen.getByRole('region', { name: 'Catálogo de personagens' });
-  expect(within(catalog).getAllByRole('button')).toHaveLength(26);
+  expect(within(catalog).getAllByRole('button')).toHaveLength(5);
   for (const unit of SECOND_CAMPAIGN_CHARACTERS) {
     expect(within(catalog).queryByRole('button', { name: `Selecionar ${unit.name} — bloqueado` })).not.toBeInTheDocument();
   }
 });
 
-it('revela os 17 personagens da campanha 2 após Exal sem conceder sua aquisição', async () => {
-  vi.mocked(api.progress).mockResolvedValue({ ...createInitialProgress(), completedEncounters: [FINAL_ENCOUNTER_ID] });
+it('revela apenas o inimigo descoberto da campanha 2 sem conceder sua aquisição', async () => {
+  vi.mocked(api.progress).mockResolvedValue({ ...createInitialProgress(), completedEncounters: [FINAL_ENCOUNTER_ID], revealedUnitIds: ['general-abel'] });
   const user = userEvent.setup();
   renderList();
   await user.click(await screen.findByRole('button', { name: 'Selecionar General Abel — bloqueado' }));
   expect(screen.getByRole('button', { name: 'Adicionar à equipe' })).toBeDisabled();
   const catalog = screen.getByRole('region', { name: 'Catálogo de personagens' });
-  expect(within(catalog).getAllByRole('button')).toHaveLength(43);
-  for (const unit of SECOND_CAMPAIGN_CHARACTERS) {
-    expect(within(catalog).getByRole('button', { name: `Selecionar ${unit.name} — bloqueado` })).toBeInTheDocument();
+  expect(within(catalog).getAllByRole('button')).toHaveLength(6);
+  for (const unit of SECOND_CAMPAIGN_CHARACTERS.filter((unit) => unit.id !== 'general-abel')) {
+    expect(within(catalog).queryByRole('button', { name: `Selecionar ${unit.name} — bloqueado` })).not.toBeInTheDocument();
   }
   expect(api.setTeamSlot).not.toHaveBeenCalled();
 });
 
-it('a posse antecipada não revela o elenco da campanha 2 antes de finalizar a campanha 1', async () => {
+it('mantém conquistados visíveis mesmo antes da campanha e oculta Ártemis', async () => {
   vi.mocked(api.progress).mockResolvedValue({ ...createInitialProgress(), unlockedUnitIds: units.map((unit) => unit.id) });
   renderList();
   await screen.findByRole('button', { name: 'Selecionar Ravi de Berdal' });
-  expect(screen.queryByRole('button', { name: 'Selecionar General Abel' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Selecionar General Abel' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Selecionar Maga Ártemis' })).not.toBeInTheDocument();
 });
 
@@ -222,6 +223,7 @@ it('usa nomes e descrições do catálogo retornado pela API', async () => {
 
 it('inclui personagens adicionais do banco mesmo sem ordem de lista definida', async () => {
   const extra = { ...units[0], id: 'extra-db-unit', name: 'Personagem adicional', rosterOrder: null };
+  vi.mocked(api.progress).mockResolvedValue({ ...createInitialProgress(), revealedUnitIds: [extra.id] });
   vi.mocked(api.catalog).mockResolvedValue({ units: [...units, extra], characters: Object.values(narrativeCharacters), abilities: Object.values(abilities) });
   const user = userEvent.setup();
   renderList();

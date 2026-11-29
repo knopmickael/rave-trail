@@ -4,6 +4,7 @@ import { createInitialProgress, type PlayerProgress, type User } from '@game/con
 import { EmailAlreadyUsedError, type AuthRepository, type Credentials, type SessionInput } from '../auth/repository.js';
 import { readTeam } from './game-repository.js';
 import { synchronizeCharacterUnlocks } from './character-unlocks.js';
+import { readRosterDiscovery } from './roster-discovery.js';
 
 export class PostgresAuthRepository implements AuthRepository {
   constructor(private readonly pool: Pool) {}
@@ -71,8 +72,9 @@ export class PostgresAuthRepository implements AuthRepository {
       await synchronizeCharacterUnlocks(client, userId, found.rows[0].data);
       const result = await client.query<{ data: PlayerProgress }>('SELECT data FROM player_progress WHERE user_id=$1', [userId]);
       const selectedTeam = await readTeam(client, userId);
+      const { revealedUnitIds } = await readRosterDiscovery(client, userId, result.rows[0].data);
       await client.query('COMMIT');
-      return { ...result.rows[0].data, selectedTeam };
+      return { ...result.rows[0].data, selectedTeam, revealedUnitIds };
     } catch (error) { await client.query('ROLLBACK'); throw error; }
     finally { client.release(); }
   }

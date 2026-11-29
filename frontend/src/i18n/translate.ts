@@ -19,6 +19,10 @@ type Pattern = readonly [RegExp, (match: RegExpMatchArray, text: (source: string
 // Compatibility mapper for dynamic Portuguese messages from the existing API.
 // These are full-message matches, never replacements in user names or DOM text.
 const patterns: readonly Pattern[] = [
+  [/^A maldição sobre (.+) foi cancelada\.$/, ([, name], text) => `The curse on ${text(name)} was cancelled.`],
+  [/^(.+) foi eliminado pela Maldição da Fenix\.$/, ([, name], text) => `${text(name)} was defeated by Phoenix Curse.`],
+  [/^A equipe de (.+) perde (\d+) de energia\.$/, ([, name, amount], text) => `${text(name)}’s team loses ${amount} energy.`],
+  [/^(.+) foi amaldiçoado: elimine (.+) em (\d+) turnos da equipe\.$/, ([, target, caster, turns], text) => `${text(target)} was cursed: defeat ${text(caster)} within ${turns} team turns.`],
   [/^Finalize a batalha (\d+) da campanha (\d+)\.?$/, ([, battle, campaign]) => `Complete battle ${battle} of campaign ${campaign}`],
   [/^Vença (\d+) (?:partidas no modo|batalhas na) [Bb]atalha rápida\.$/, ([, count]) => `Win ${count} Quick battles.`],
   [/^Vença (\d+) partidas no modo Batalha rápida utilizando (.+)\.$/, ([, count, name], text) => `Win ${count} Quick battles using ${text(name)}.`],

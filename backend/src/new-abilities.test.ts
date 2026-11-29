@@ -46,8 +46,8 @@ it('queimadura bloqueia cura e novos escudos por exatamente três turnos da equi
   for (let turn = 1; turn <= 3; turn++) {
     expect(state.teams.enemy.turns).toBe(turn);
     for (const id of ['healing', 'shield', 'immunity']) {
-      const outcome = previewActions(state, [action('enemy-1', id, 'enemy-0')]);
-      expect(outcome.state.teams.enemy.units[0]).toMatchObject({ hp: 40, guardExpiresAt: null, invulnerableExpiresAt: null });
+      expect(() => previewActions(state, [action('enemy-1', id, 'enemy-0')])).toThrow(/queimadura/);
+      expect(state.teams.enemy.units[0]).toMatchObject({ hp: 40, guardExpiresAt: null, invulnerableExpiresAt: null });
     }
     state = skip(skip(state));
   }
@@ -55,11 +55,11 @@ it('queimadura bloqueia cura e novos escudos por exatamente três turnos da equi
   expect(previewActions(state, [action('enemy-1', 'shield', 'enemy-0')]).state.teams.enemy.units[0].guardExpiresAt).not.toBeNull();
 });
 
-it('queimadura pausa a cura vinculada sem remover a guarda e impede cura por dreno', () => {
+it('queimadura remove a guarda e sua cura vinculada e impede cura por dreno', () => {
   let state = battle();
   Object.assign(state.teams.enemy.units[0], { hp: 40, guardExpiresAt: 20, guardReduction: 10, guardHealPerTurn: 8 });
   state = executeTurn(state, [action('player-0', 'burning', 'enemy-0')]).state;
-  expect(state.teams.enemy.units[0]).toMatchObject({ hp: 40, guardExpiresAt: 20 });
+  expect(state.teams.enemy.units[0]).toMatchObject({ hp: 40, guardExpiresAt: null, guardHealPerTurn: null });
   const drain = previewActions(state, [action('enemy-0', 'leech', 'player-0')]).state;
   expect(drain.teams.enemy.units[0].hp).toBe(40);
   expect(drain.teams.player.units[0].hp).toBe(75);

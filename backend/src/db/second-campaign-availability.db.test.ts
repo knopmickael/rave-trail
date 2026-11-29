@@ -23,14 +23,14 @@ beforeAll(async () => { await admin.query(`CREATE SCHEMA ${schema}`); await migr
 afterAll(async () => { await pool.end(); await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); await admin.end(); });
 const player = () => auth.register(`${randomUUID()}@example.com`, 'hash', { tokenHash: randomUUID(), expiresAt: new Date(Date.now() + 60000) });
 
-it('inicializa os 17 personagens habilitados e mantém a aquisição por missões ou Premium', async () => {
+it('inicializa 16 personagens habilitados, mantém missões e oculta Ártemis desabilitada', async () => {
   const ids = new Set<string>(SECOND_CAMPAIGN_UNIT_IDS);
-  expect((await game.getCatalog()).units.filter((u) => ids.has(u.id))).toHaveLength(17);
+  expect((await game.getCatalog()).units.filter((u) => ids.has(u.id))).toHaveLength(16);
   const user = await player();
   const missions = (await game.getCharacterUnlocks(user.id)).characters.filter((u) => ids.has(u.id));
-  expect(missions).toHaveLength(17);
+  expect(missions).toHaveLength(16);
   expect(missions.every((u) => !u.unlocked)).toBe(true);
-  expect(missions.find((u) => u.id === 'maga-artemis')?.kind).toBe('premium');
+  expect(missions.find((u) => u.id === 'maga-artemis')).toBeUndefined();
 });
 
 it('reativa autoria desabilitada e restaura encontros vazios sem apagar formações CMS, progresso ou snapshots', async () => {
@@ -46,10 +46,11 @@ it('reativa autoria desabilitada e restaura encontros vazios sem apagar formaç�
   const general = authored.characters.find((u) => u.id === 'general-abel')!;
   await cms.save('characters', { ...general, name: 'Abel editado', maxHp: 180, enabled: false }, false);
   await pool.query('UPDATE units SET enabled=false WHERE id=ANY($1::text[])', [SECOND_CAMPAIGN_UNIT_IDS]);
-  await pool.query("DELETE FROM schema_migrations WHERE name='050_enable_second_campaign_characters.sql'");
+  await pool.query("DELETE FROM schema_migrations WHERE name IN ('050_enable_second_campaign_characters.sql','057_fenix_bazooka_and_discovery.sql')");
   await migrate(pool); await seedDatabase(pool);
   const current = await cms.catalog();
-  expect(current.characters.filter((u) => (SECOND_CAMPAIGN_UNIT_IDS as readonly string[]).includes(u.id)).every((u) => u.enabled)).toBe(true);
+  expect(current.characters.filter((u) => (SECOND_CAMPAIGN_UNIT_IDS as readonly string[]).includes(u.id) && u.id !== 'maga-artemis').every((u) => u.enabled)).toBe(true);
+  expect(current.characters.find((u) => u.id === 'maga-artemis')?.enabled).toBe(false);
   expect(current.characters.find((u) => u.id === general.id)).toMatchObject({ name: 'Abel editado', maxHp: 180, enabled: true });
   expect(current.encounters.find((e) => e.id === first.id)).toMatchObject({ title: 'Confronto editado no CMS', enemyUnitIds: ['protagonist-main-base'] });
   for (const e of encounters.filter((e) => e.campaignId === 'path-2' && e.id !== first.id)) {

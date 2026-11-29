@@ -3,6 +3,7 @@ import type { PlayerProgress } from '@game/contracts.js';
 import type { UnitDefinition } from '@game/content/units.js';
 import { characterUnlockProgress, type BattleVictory } from '@game/core/unlocks.js';
 import { battleUnlockRules, premiumUnitPrices, type BattleUnlockRule } from '@game/content/unlocks.js';
+import { readRosterDiscovery } from './roster-discovery.js';
 
 type MissionProgress = Pick<PlayerProgress, 'unlockedUnitIds' | 'completedEncounters' | 'missionProgressResets'>;
 
@@ -18,8 +19,10 @@ export async function readCharacterUnlocks(client: Pool | PoolClient, userId: st
   });
   const prices = Object.fromEntries(configured.rows.filter((unit) => unit.unlock.kind === 'premium')
     .map((unit) => [unit.id, unit.unlock.priceUsd ?? premiumUnitPrices[unit.id] ?? 9.9]));
-  const available = rules.filter((rule) => rule.availableFromStart
-    || (rule.availableAfterEncounterId && progress.completedEncounters.includes(rule.availableAfterEncounterId)))
+  const { revealedUnitIds, revealedAtByUnitId } = await readRosterDiscovery(client, userId, progress);
+  const revealed = new Set(revealedUnitIds);
+  const available = rules.filter((rule) => revealed.has(rule.unitId) && (rule.availableFromStart
+    || (rule.availableAfterEncounterId && progress.completedEncounters.includes(rule.availableAfterEncounterId))))
     .map((rule) => rule.unitId);
   const units = await client.query<Pick<UnitDefinition, 'id' | 'name' | 'portrait'>>(
     `SELECT u.id, u.name, u.portrait_path AS portrait FROM units u WHERE u.enabled ORDER BY u.roster_order NULLS LAST, u.id`);
@@ -48,7 +51,7 @@ export async function readCharacterUnlocks(client: Pool | PoolClient, userId: st
     GROUP BY encounter_id`, [userId]);
   const encounterCompletedAt = Object.fromEntries(campaignCompletions.rows.map((row) => [row.encounterId, row.completedAt]));
   const data = characterUnlockProgress(units.rows, progress.unlockedUnitIds, victories.rows, progress.missionProgressResets,
-    available, progress.completedEncounters, encounterCompletedAt, { rules, prices });
+    available, progress.completedEncounters, encounterCompletedAt, { rules, prices, revealedAtByUnitId });
   const gates = await client.query<{ id: string; position: number; chapter: number }>(`SELECT e.id, e.position, c.chapter_number AS chapter
     FROM encounters e JOIN campaigns c ON c.id=e.campaign_id WHERE e.id=ANY($1::text[])`, [rules.flatMap((rule) => rule.availableAfterEncounterId ? [rule.availableAfterEncounterId] : [])]);
   return { characters: data.characters.map((unit) => {

@@ -1,4 +1,4 @@
-import { damageBonus, executeTurn, previewActions, type BattleAction, type BattleSide, type BattleState, type Fighter } from './battle.js';
+import { canReceiveAbility, damageBonus, executeTurn, previewActions, type BattleAction, type BattleSide, type BattleState, type Fighter } from './battle.js';
 
 // Every current combo is enumerated. Future turns use a diverse beam and
 // iterative deepening; the work budget is deterministic, not wall-clock based.
@@ -31,14 +31,17 @@ function positionKey(state: BattleState) {
       const opponentTurns = state.teams[other(side)].turns;
       return [team.energy, team.extraTurns, team.units.map((unit) =>
         [unit.id, unit.unitId, unit.hp, unit.maxHp, unit.abilityIds,
-          remaining(unit.guardExpiresAt, team.turns), unit.guardAbilityId, unit.guardReduction, unit.guardHealPerTurn,
+          remaining(unit.guardExpiresAt, unit.guardExpiresAfterEnemyTurn != null ? opponentTurns : team.turns), unit.guardAbilityId, unit.guardReduction, unit.guardHealPerTurn,
           unit.bleedTurns, unit.bleedAmount, remaining(unit.invulnerableExpiresAt, opponentTurns),
           remaining(unit.attackBlockedExpiresAt, team.turns), remaining(unit.abilitiesBlockedExpiresAt, team.turns),
           unit.abilityBlockAbilityId, unit.deathWardAbilityId, unit.damageBoostAmount,
           remaining(unit.damageBoostStartsAt, team.turns), remaining(unit.damageBoostExpiresAt, team.turns),
           unit.attackBlockAbilityId, remaining(unit.burnExpiresAt, team.turns), unit.burnAbilityId,
           remaining(unit.reflectionExpiresAt, opponentTurns), unit.reflectionPercent, unit.reflectionAbilityId,
-          remaining(unit.concentrationExpiresAt, team.turns), unit.concentrationAbilityId])];
+          remaining(unit.concentrationExpiresAt, team.turns), unit.concentrationAbilityId,
+          remaining(unit.guardExpiresAfterEnemyTurn, opponentTurns), remaining(unit.invulnerableExpiresAfterEnemyTurn, opponentTurns),
+          remaining(unit.reflectionExpiresAfterEnemyTurn, opponentTurns), unit.defeatCount ?? 0,
+          (unit.curses ?? []).map((curse) => [curse.casterId, curse.abilityId, curse.casterDefeats, remaining(curse.expiresAfterTeamTurn, team.turns)])])];
     })]);
 }
 
@@ -65,7 +68,7 @@ function combatPotential(state: BattleState, side: BattleSide, unit: Fighter) {
     const targets = ability.target === 'all-enemies' ? enemies : ability.target === 'all-allies' ? allies : 1;
     let value = 0;
     for (const effect of ability.effects) {
-      if (effect.kind === 'damage' || effect.kind === 'drain') value += (effect.amount + damageBonus(unit, nextTurn(state, side))) * targets;
+      if (effect.kind === 'damage' || effect.kind === 'drain') value += (effect.amount + damageBonus(unit, nextTurn(state, side)) + (effect.kind === 'damage' ? (effect.energyDrain ?? 0) * .4 : 0)) * targets;
       else if (effect.kind === 'bleed') value += effect.amount * Math.min(effect.turns, 3) * .6 * targets;
       else if (effect.kind === 'heal') value += effect.amount * targets * .65;
       else if (effect.kind === 'revive') value += 80 * effect.hpRatio;
@@ -75,6 +78,7 @@ function combatPotential(state: BattleState, side: BattleSide, unit: Fighter) {
       else if (effect.kind === 'damage-boost') value += effect.amount * Math.min(effect.teamTurns, 3) * targets;
       else if (effect.kind === 'damage-reflection') value += effect.percent * .6 * targets;
       else if (effect.kind === 'concentration') value += 60 / (effect.teamTurns + 1);
+      else if (effect.kind === 'death-curse') value += 100 / effect.teamTurns * targets;
       else value += 20 * targets;
     }
     best = Math.max(best, value / (1 + ability.energyCost / 50));
@@ -109,11 +113,14 @@ function teamValue(state: BattleState, side: BattleSide, potentials: Map<string,
       const targets = area ? enemies.units.filter((enemy) => enemy.hp > 0).length : 1;
       value += bonus * targets * .6;
     }
-    if (unit.guardExpiresAt != null && unit.guardExpiresAt > team.turns) {
+    const guardTurns = unit.guardExpiresAfterEnemyTurn != null
+      ? unit.guardExpiresAfterEnemyTurn - enemies.turns + (state.activeSide === opponent ? 1 : 0)
+      : (unit.guardExpiresAt ?? 0) - team.turns;
+    if (unit.guardExpiresAt != null && guardTurns > 0) {
       const guard = unit.guardAbilityId ? state.abilities[unit.guardAbilityId]?.effects.find((effect) => effect.kind === 'guard') : undefined;
       const reduction = unit.guardReduction ?? (guard?.kind === 'guard' ? guard.reduction : 10);
       value += Math.min(unit.hp, attacks.reduce((saved, power) => saved + Math.min(power, reduction), 0)) * .35;
-      if (unit.burnExpiresAt == null) value += Math.min(unit.maxHp - unit.hp, (unit.guardHealPerTurn ?? 0) * (unit.guardExpiresAt - team.turns)) * .6;
+      if (unit.burnExpiresAt == null) value += Math.min(unit.maxHp - unit.hp, (unit.guardHealPerTurn ?? 0) * guardTurns) * .6;
     }
     if ((unit.invulnerableExpiresAt ?? 0) > nextTurn(state, opponent)) value += Math.min(unit.hp, incoming) * .5;
     if (unit.deathWardAbilityId) value += incoming >= unit.hp ? 100 : 20;
@@ -127,6 +134,10 @@ function teamValue(state: BattleState, side: BattleSide, potentials: Map<string,
       if ((unit.abilitiesBlockedExpiresAt ?? 0) > nextTurn(state, side)) value -= 20;
     }
     value -= Math.min(unit.hp, (unit.bleedAmount ?? 0) * (unit.bleedTurns ?? 0) * .65);
+    for (const curse of unit.curses ?? []) {
+      const turns = Math.max(1, curse.expiresAfterTeamTurn - team.turns + (state.activeSide === side ? 1 : 0));
+      value -= (10 + potential * 2.4 + unit.hp) * .8 / turns;
+    }
   }
   return value;
 }
@@ -200,10 +211,12 @@ export function planEnemyTurn(initial: BattleState): BattleAction[] {
         for (const id of actor.abilityIds) {
           const ability = simulated.abilities[id];
           if (!ability || ability.energyCost > team.energy) continue;
+          if (ability.target === 'self' && !canReceiveAbility(actor, ability)) continue;
+          if (ability.target === 'all-allies' && !team.units.some((unit) => unit.hp > 0 && canReceiveAbility(unit, ability))) continue;
           if (actor.attackBlockedExpiresAt != null && ability.effects.some((effect) =>
-            effect.kind === 'damage' || effect.kind === 'drain' || effect.kind === 'bleed')) continue;
+            effect.kind === 'damage' || effect.kind === 'drain' || effect.kind === 'bleed' || effect.kind === 'death-curse')) continue;
           const targets = ability.target === 'enemy' ? simulated.teams[other(side)].units.filter((unit) => unit.hp > 0)
-            : ability.target === 'ally' ? team.units.filter((unit, targetIndex) => unit.hp > 0 && initialTeam.units[targetIndex].hp > 0)
+            : ability.target === 'ally' ? team.units.filter((unit, targetIndex) => unit.hp > 0 && initialTeam.units[targetIndex].hp > 0 && canReceiveAbility(unit, ability))
               : ability.target === 'defeated-ally' ? team.units.filter((unit, targetIndex) => unit.hp === 0 && initialTeam.units[targetIndex].hp === 0)
                 : [undefined];
           for (const target of targets) {

@@ -23,7 +23,7 @@ beforeAll(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   clearGameData();
-  vi.mocked(api.progress).mockResolvedValue(createInitialProgress());
+  vi.mocked(api.progress).mockResolvedValue({ ...createInitialProgress(), revealedUnitIds: units.filter((unit) => !SECOND_CAMPAIGN_CHARACTERS.some((second) => second.id === unit.id)).map((unit) => unit.id) });
   vi.mocked(api.characterUnlocks).mockResolvedValue(characterUnlockProgress(units, [], []));
 });
 afterEach(() => { cleanup(); clearGameData(); });
@@ -65,6 +65,7 @@ it('mostra os novos requisitos e inclui Premium com missão, mantendo fora os Pr
 
 it('exibe Ravi Berzerk e os Premium com missão já liberados na conta GM', async () => {
   const ids = units.map((unit) => unit.id);
+  vi.mocked(api.progress).mockResolvedValue({ ...createInitialProgress(), unlockedUnitIds: ids });
   vi.mocked(api.characterUnlocks).mockResolvedValue(characterUnlockProgress(units, ids, [], {}, []));
   render(<CharacterUnlocks {...props()} />);
   const card = await screen.findByRole('region', { name: 'Ravi Berzerk' });
@@ -118,20 +119,20 @@ it('mantém as missões ainda não habilitadas visíveis, inertes e com cadeado'
 it('oculta todas as missões da campanha 2 mesmo após vencer as seis primeiras batalhas da campanha 1', async () => {
   vi.mocked(api.progress).mockResolvedValue({ ...createInitialProgress(), completedEncounters: Array.from({ length: 6 }, (_, i) => `path-1-encounter-${i + 1}`) });
   render(<CharacterUnlocks {...props()} />);
-  await screen.findByRole('region', { name: 'Saqueador da estrada I' });
+  await screen.findByRole('region', { name: 'Capitão da guarda Kalis' });
   for (const unit of SECOND_CAMPAIGN_CHARACTERS) expect(screen.queryByRole('region', { name: unit.name })).not.toBeInTheDocument();
 });
 
-it('revela as 16 missões da campanha 2 após a final, mantendo os requisitos e a exclusão de Premium', async () => {
-  vi.mocked(api.progress).mockResolvedValue({ ...createInitialProgress(), completedEncounters: [FINAL_ENCOUNTER_ID] });
+it('revela somente a missão descoberta na campanha 2 e mantém os requisitos', async () => {
+  vi.mocked(api.progress).mockResolvedValue({ ...createInitialProgress(), completedEncounters: [FINAL_ENCOUNTER_ID], revealedUnitIds: ['general-abel'] });
   vi.mocked(api.characterUnlocks).mockResolvedValue(characterUnlockProgress(units, [], [], {}, []));
   render(<CharacterUnlocks {...props()} />);
   const abel = await screen.findByRole('region', { name: 'General Abel' });
   expect(within(abel).getByText('Vença 10 partidas no modo Batalha rápida.')).toBeInTheDocument();
   expect(abel).toHaveClass('unlock-card--locked');
-  expect(document.querySelectorAll('.unlock-card')).toHaveLength(39);
+  expect(document.querySelectorAll('.unlock-card')).toHaveLength(3);
   for (const unit of SECOND_CAMPAIGN_CHARACTERS.filter((unit) => unit.id !== 'maga-artemis')) {
-    expect(screen.getByRole('region', { name: unit.name })).toBeInTheDocument();
+    if (unit.id !== 'general-abel') expect(screen.queryByRole('region', { name: unit.name })).not.toBeInTheDocument();
   }
   expect(screen.queryByRole('region', { name: 'Maga Ártemis' })).not.toBeInTheDocument();
 });
@@ -142,7 +143,7 @@ it('não exibe spoilers do cache enquanto aguarda o progresso e revela os cartõ
   vi.mocked(api.progress).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
   render(<CharacterUnlocks {...props()} />);
   expect(screen.queryByRole('region', { name: 'General Abel' })).not.toBeInTheDocument();
-  await act(async () => { finish({ ...createInitialProgress(), completedEncounters: [FINAL_ENCOUNTER_ID] }); });
+  await act(async () => { finish({ ...createInitialProgress(), completedEncounters: [FINAL_ENCOUNTER_ID], revealedUnitIds: ['general-abel'] }); });
   expect(await screen.findByRole('region', { name: 'General Abel' })).toBeInTheDocument();
 });
 

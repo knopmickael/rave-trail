@@ -16,7 +16,7 @@ import { abilities } from '@game/content/abilities.js';
 import { STARTER_UNIT_IDS, units } from '@game/content/units.js';
 import { SECOND_CAMPAIGN_CHARACTERS } from '@game/content/second-campaign.js';
 
-const enabledUnits = units;
+const enabledUnits = units.filter((unit) => unit.enabled !== false);
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !new URL(url).pathname.endsWith('_test') || url === process.env.DATABASE_URL) {
@@ -104,7 +104,7 @@ it('lê catálogo persistido, com os nomes aprovados e quatro habilidades por un
     'Ravi de Berdal', 'Doko de Berdal', 'Anna de Berdal', 'Capitão da guarda Kalis', 'Capitão da guarda Ridan',
     'Saqueador da estrada I', 'Saqueador da estrada II', 'Saqueadora da estrada',
   ]);
-  expect(catalog.abilities).toHaveLength(30);
+  expect(catalog.abilities).toHaveLength(32);
   for (const unit of catalog.units) expect(unit.abilityIds).toHaveLength(4);
   await pool.query("UPDATE units SET description = 'Descrição do banco' WHERE id = 'protagonist-main-base'");
   expect((await gameRepository.getCatalog()).units.find((unit) => unit.id === 'protagonist-main-base')?.description).toBe('Descrição do banco');
@@ -268,12 +268,12 @@ it('reaplica nomes e ordem sobre posições antigas sem conflito e preserva equi
     'Trinity de Espinea', 'Vlade de Espinea', 'Passago de Espinea',
     'Jung de Grimória II', 'Exal de Grimória II', 'Monnica de Grimória II',
     'Ravi Berzerk', 'Exal - Verdadeiro poder', 'Besta Lendária Zéfiro',
-    ...SECOND_CAMPAIGN_CHARACTERS.map((character) => character.name),
+    ...SECOND_CAMPAIGN_CHARACTERS.filter((character) => character.id !== 'maga-artemis').map((character) => character.name),
   ]);
-  expect(catalog.units.map((unit) => unit.rosterOrder)).toEqual(Array.from({ length: units.length }, (_, index) => index));
+  expect(catalog.units.map((unit) => unit.rosterOrder)).toEqual(Array.from({ length: enabledUnits.length }, (_, index) => index));
   expect(catalog.units.map((unit) => [unit.id, unit.abilityIds]).sort((a, b) => String(a[0]).localeCompare(String(b[0])))).toEqual(abilitiesBefore);
   expect(await repository.getProgress(user.id)).toEqual(progressBefore);
-  expect(catalog.units.filter((unit) => unit.unlock.kind === 'premium').map((unit) => unit.id)).toEqual(['rival-b-final-mode', 'legendary-beast-premium', 'maga-artemis']);
+  expect(catalog.units.filter((unit) => unit.unlock.kind === 'premium').map((unit) => unit.id)).toEqual(['rival-b-final-mode', 'legendary-beast-premium']);
 });
 
 async function nearVictory(battle: BattleRecord) {

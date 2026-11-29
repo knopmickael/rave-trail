@@ -99,15 +99,15 @@ it('exibe personagens e missões da campanha 02 sem concedê-los antes da revela
   await pool.query(`INSERT INTO battles (id, user_id, encounter_id, state, status, mode)
     SELECT gen_random_uuid(), $1, NULL, $2::jsonb, 'victory', 'quick' FROM generate_series(1, 100)`, [user.id, JSON.stringify(state)]);
   const missions = (await game.getCharacterUnlocks(user.id)).characters.filter((unit) => SECOND_CAMPAIGN_UNIT_IDS.includes(unit.id as typeof SECOND_CAMPAIGN_UNIT_IDS[number]));
-  expect(missions).toHaveLength(17);
+  expect(missions).toHaveLength(16);
   expect(missions.filter((unit) => unit.kind === 'battle-wins').every((unit) => !unit.campaignAvailable)).toBe(true);
   const after = (await auth.getProgress(user.id))!;
   for (const id of SECOND_CAMPAIGN_UNIT_IDS) expect(after.unlockedUnitIds).not.toContain(id);
   const catalog = await game.getCatalog();
-  expect(catalog.units).toHaveLength(units.length);
-  for (const id of SECOND_CAMPAIGN_UNIT_IDS) expect(catalog.units.some((unit) => unit.id === id)).toBe(true);
+  expect(catalog.units).toHaveLength(units.filter((unit) => unit.enabled !== false).length);
+  for (const id of SECOND_CAMPAIGN_UNIT_IDS) expect(catalog.units.some((unit) => unit.id === id)).toBe(id !== 'maga-artemis');
   const disabled = await pool.query('SELECT id FROM units WHERE NOT enabled');
-  expect(disabled.rows).toHaveLength(0);
+  expect(disabled.rows).toEqual([{ id: 'maga-artemis' }]);
   const enemies = await pool.query('SELECT 1 FROM encounter_enemies e JOIN units u ON u.id=e.unit_id WHERE NOT u.enabled');
   expect(enemies.rowCount).toBe(0);
 });
@@ -131,6 +131,6 @@ it('executa as migrações e o seed novamente preservando equipe e publicação 
   expect(after).toEqual(before);
   await migrate(pool); await seedDatabase(pool);
   expect(await auth.getProgress(user.id)).toEqual(after);
-  expect((await game.getCatalog()).units).toHaveLength(units.length);
+  expect((await game.getCatalog()).units).toHaveLength(units.filter((unit) => unit.enabled !== false).length);
   expect((await battles.getMap(user.id, 'path-2')).campaign.available).toBe(true);
 });

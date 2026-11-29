@@ -45,7 +45,7 @@ export function CharacterList({ onBack, onSessionExpired, backLabel = 'Voltar ao
 
   const unlocked = new Set(progress?.unlockedUnitIds ?? []);
   const units = catalog?.units ?? [];
-  const rosterUnits = visibleRosterUnits(units, progress?.completedEncounters);
+  const rosterUnits = visibleRosterUnits(units, progress);
   const selected = rosterUnits.find((unit) => unit.id === selectedId);
 
   function chooseSlot() {

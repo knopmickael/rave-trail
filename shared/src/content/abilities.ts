@@ -1,5 +1,5 @@
 export type AbilityEffect =
-  | { readonly kind: 'damage'; readonly amount: number }
+  | { readonly kind: 'damage'; readonly amount: number; readonly energyDrain?: number }
   | { readonly kind: 'heal'; readonly amount: number }
   | { readonly kind: 'drain'; readonly amount: number }
   | { readonly kind: 'revive'; readonly hpRatio: number }
@@ -15,7 +15,8 @@ export type AbilityEffect =
   | { readonly kind: 'damage-boost'; readonly amount: number; readonly teamTurns: number }
   | { readonly kind: 'burn'; readonly teamTurns: number }
   | { readonly kind: 'damage-reflection'; readonly percent: number; readonly teamTurns: number }
-  | { readonly kind: 'concentration'; readonly teamTurns: number };
+  | { readonly kind: 'concentration'; readonly teamTurns: number }
+  | { readonly kind: 'death-curse'; readonly teamTurns: number };
 
 export interface AbilityDefinition {
   readonly id: string;
@@ -38,7 +39,7 @@ export const abilities = {
   },
   guard: {
     id: 'guard', name: 'Guarda', energyCost: 10, target: 'self', icon: '/media/abilities/guard.jpg',
-    description: 'Protege o próprio jogador reduzindo 10 de dano de cada golpe por dois turnos da própria equipe. Não acumula redução.',
+    description: 'Protege o próprio usuário: reduz 10 de dano por golpe durante os próximos 2 turnos da equipe inimiga. Não acumula redução.',
     effects: [{ kind: 'guard', reduction: 10, teamTurns: 2 }],
   },
   'retain-energy': {
@@ -107,7 +108,7 @@ export const abilities = {
   },
   'female-special': {
     id: 'female-special', name: 'Proteção coletiva', energyCost: 20, target: 'all-allies', icon: '/media/abilities/female-special.jpg',
-    description: 'Aplica Guarda a todos os aliados vivos: reduz 10 de dano por golpe durante dois turnos da equipe. Não acumula redução.',
+    description: 'Aplica Guarda a todos os aliados vivos: reduz 10 de dano por golpe durante os próximos 2 turnos da equipe inimiga. Não acumula redução.',
     effects: [{ kind: 'guard', reduction: 10, teamTurns: 2 }],
   },
   'extra-turn': {
@@ -117,7 +118,7 @@ export const abilities = {
   },
   'divine-protection': {
     id: 'divine-protection', name: 'Proteção divina', energyCost: 35, target: 'all-allies', icon: '/media/abilities/divine-protection.png',
-    description: 'Protege todos os aliados vivos: reduz 10 de dano por golpe durante 3 turnos da equipe e cura 10 HP no início de cada um dos próximos 3 turnos da equipe (30 HP por aliado). Não acumula redução nem cura.',
+    description: 'Protege todos os aliados vivos: reduz 10 de dano por golpe e cura 10 HP ao encerrar cada um dos próximos 3 turnos da equipe inimiga. A última cura acontece antes da expiração do escudo. Não acumula redução nem cura.',
     effects: [{ kind: 'guard', reduction: 10, teamTurns: 3, healPerTurn: 10 }],
   },
   retaliation: {
@@ -127,7 +128,7 @@ export const abilities = {
   },
   'wolfs-howl': {
     id: 'wolfs-howl', name: 'Uivo do lobo', energyCost: 35, target: 'enemy', icon: '/media/abilities/wolfs-howl.png',
-    description: 'Causa 25 de dano a um inimigo imediatamente e provoca queimadura, impedindo que ele receba curas e escudos pelos próximos 3 turnos de sua equipe.',
+    description: 'Causa 25 de dano a um inimigo, remove Guarda e Invulnerabilidade e provoca queimadura, impedindo curas e novos fortalecimentos pelos próximos 3 turnos da equipe dele.',
     effects: [{ kind: 'damage', amount: 25 }, { kind: 'burn', teamTurns: 3 }],
   },
   execution: {
@@ -163,6 +164,16 @@ export const abilities = {
     id: 'frozen-throne', name: 'Trono de gelo', energyCost: 45, target: 'all-enemies', icon: '/media/abilities/frozen-throne.png',
     description: 'Impede que os inimigos utilizem habilidades ofensivas pelos próximos 2 turnos de sua equipe.',
     effects: [{ kind: 'attack-block', teamTurns: 2 }],
+  },
+  'fenix-curse': {
+    id: 'fenix-curse', name: 'Maldição da Fenix', energyCost: 50, target: 'enemy', icon: '/media/abilities/fenix-curse.png',
+    description: 'Amaldiçoa um inimigo: se o invocador não for eliminado até o fim dos próximos 5 turnos da equipe amaldiçoada, o alvo é eliminado instantaneamente, ignorando HP, escudos e proteções. Eliminar o invocador cancela a maldição.',
+    effects: [{ kind: 'death-curse', teamTurns: 5 }],
+  },
+  'bazooka-impact': {
+    id: 'bazooka-impact', name: 'Impacto Bazooka', energyCost: 40, target: 'all-enemies', icon: '/media/abilities/bazooka-impact.png',
+    description: 'Causa 25 de dano a cada inimigo vivo e remove 10 de energia da equipe adversária por alvo que perder HP com o ataque, incluindo golpes fatais.',
+    effects: [{ kind: 'damage', amount: 25, energyDrain: 10 }],
   },
 } as const satisfies Record<string, AbilityDefinition>;
 

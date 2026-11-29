@@ -2,6 +2,10 @@ import { aboutMessages } from './about-messages';
 
 // Portuguese is the source language. Keys are checked at every UI call site.
 export const messages = {
+  '{count} turno(s) inimigo(s) restantes.': '{count} enemy turn(s) remaining.',
+  'Não recebe curas nem novos fortalecimentos por {count} turno(s) da equipe.': 'Cannot receive healing or new buffs for {count} team turn(s).',
+  'Eliminado ao fim de {count} turno(s) da equipe se o invocador sobreviver.': 'Defeated after {count} team turn(s) if the caster survives.',
+  'Efeito ativo: maldição': 'Active effect: curse',
   'Buscar partida': 'Find a match',
   'Multiplayer contra {name}': 'Multiplayer vs {name}',
   'Cancelar busca': 'Cancel search',

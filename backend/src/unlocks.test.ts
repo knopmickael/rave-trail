@@ -76,11 +76,11 @@ it('conta uma batalha uma única vez para cada adversário mesmo se repetido', (
   expect(progress('guerreiros-habilidosos-b', history)[1].current).toBe(1);
 });
 
-it('lista os três preços Premium, dois deles com missão, e preserva desbloqueios persistidos', () => {
+it('lista os dois Premium com missão, oculta Ártemis desabilitada e preserva desbloqueios persistidos', () => {
   const data = characterUnlockProgress(units, ['road-raider-1-base'], []);
-  expect(data.characters).toHaveLength(40);
+  expect(data.characters).toHaveLength(39);
   expect(data.characters.find((unit) => unit.id === 'road-raider-1-base')?.unlocked).toBe(true);
-  expect(data.characters.filter((unit) => unit.kind === 'premium')).toEqual([expect.objectContaining({ id: 'maga-artemis', priceUsd: 9.9 })]);
+  expect(data.characters.filter((unit) => unit.kind === 'premium')).toEqual([]);
   for (const id of ['rival-b-final-mode', 'legendary-beast-premium']) expect(data.characters.find((unit) => unit.id === id)).toMatchObject({ kind: 'battle-wins', priceUsd: 9.9 });
 });
 
@@ -89,7 +89,7 @@ it('mantém missões de personagens já liberados acessíveis sem encontro próp
   const data = characterUnlockProgress(units, unlocked, [], {}, [], allEncounters);
   for (const id of unlocked) expect(data.characters.find((unit) => unit.id === id)).toMatchObject({ unlocked: true, campaignAvailable: true });
   expect(data.characters.find((unit) => unit.id === 'road-raider-1-base')).toMatchObject({ unlocked: false, campaignAvailable: false });
-  expect(data.characters.find((unit) => unit.id === 'maga-artemis')).toMatchObject({ kind: 'premium', priceUsd: 9.9 });
+  expect(data.characters.find((unit) => unit.id === 'maga-artemis')).toBeUndefined();
 });
 
 it('ignora vitórias rápidas anteriores à revelação do personagem na campanha', () => {

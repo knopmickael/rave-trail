@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { previewActions, type BattleAction, type BattleEvent, type BattleRecord, type Fighter } from '@game/core/battle';
+import { canReceiveAbility, previewActions, type BattleAction, type BattleEvent, type BattleRecord, type Fighter } from '@game/core/battle';
 import type { AbilityDefinition } from '@game/content/abilities';
 import { api, ApiError } from '../../api';
 import { assets } from '../../assets';
@@ -264,7 +264,7 @@ export function BattleScreen({ initialBattle, title, onBack, onSessionExpired, m
   function validTarget(unit: Fighter, side: 'player' | 'enemy') {
     if (!targetAbility || !playerTurn) return false;
     if (side === 'enemy') return targetAbility.target === 'enemy' && unit.hp > 0;
-    return targetAbility.target === 'defeated-ally' ? unit.hp === 0 : targetAbility.target === 'ally' && unit.hp > 0;
+    return targetAbility.target === 'defeated-ally' ? unit.hp === 0 : targetAbility.target === 'ally' && unit.hp > 0 && canReceiveAbility(unit, targetAbility);
   }
 
   function actionTargets(action: BattleAction): Fighter[] {
@@ -278,7 +278,7 @@ export function BattleScreen({ initialBattle, title, onBack, onSessionExpired, m
     if (ability.target === 'enemy') return chosen(enemies);
     if (ability.target === 'ally' || ability.target === 'defeated-ally') return chosen(allies);
     if (ability.target === 'all-enemies') return enemies.filter((unit) => unit.hp > 0);
-    return allies.filter((unit) => unit.hp > 0);
+    return allies.filter((unit) => unit.hp > 0 && canReceiveAbility(unit, ability));
   }
 
   function team(side: 'player' | 'enemy') {
@@ -303,13 +303,17 @@ export function BattleScreen({ initialBattle, title, onBack, onSessionExpired, m
                   {unit.guardExpiresAt !== null && (() => {
                     const effect = state.abilities[unit.guardAbilityId ?? 'guard'];
                     return effect ? <li><AbilityTooltip ability={effect} resetKey={tooltipReset} focusable
-                      extra={t('{count} turnos da equipe restantes.', { count: Math.max(0, unit.guardExpiresAt - state.teams[side].turns) })}>
+                      extra={unit.guardExpiresAfterEnemyTurn != null
+                        ? t('{count} turno(s) inimigo(s) restantes.', { count: Math.max(0, unit.guardExpiresAfterEnemyTurn - state.teams[side === 'player' ? 'enemy' : 'player'].turns + (state.activeSide !== side ? 1 : 0)) })
+                        : t('{count} turnos da equipe restantes.', { count: Math.max(0, unit.guardExpiresAt - state.teams[side].turns) })}>
                       <img src={effect.icon} alt={t('Efeito ativo: {name}', { name: text(effect.name) })} />
                     </AbilityTooltip></li> : null;
                   })()}
                   {unit.invulnerableExpiresAt != null && state.abilities['fast-move'] && <li>
                     <AbilityTooltip ability={state.abilities['fast-move']} resetKey={tooltipReset} focusable
-                      extra={t('Invulnerável no próximo turno da equipe inimiga.')}>
+                      extra={unit.invulnerableExpiresAfterEnemyTurn != null
+                        ? t('{count} turno(s) inimigo(s) restantes.', { count: Math.max(0, unit.invulnerableExpiresAfterEnemyTurn - state.teams[side === 'player' ? 'enemy' : 'player'].turns + (state.activeSide !== side ? 1 : 0)) })
+                        : t('Invulnerável no próximo turno da equipe inimiga.')}>
                       <img src={state.abilities['fast-move'].icon} alt={t('Efeito ativo: Invulnerabilidade')} />
                     </AbilityTooltip>
                   </li>}
@@ -328,14 +332,21 @@ export function BattleScreen({ initialBattle, title, onBack, onSessionExpired, m
                   })()}
                   {([
                     { active: unit.burnExpiresAt != null, id: unit.burnAbilityId ?? 'wolfs-howl', label: 'Efeito ativo: queimadura',
-                      extra: t('Não recebe curas nem novos escudos por {count} turno(s) da equipe.', { count: Math.max(0, (unit.burnExpiresAt ?? 0) - state.teams[side].turns - (state.activeSide === side ? 0 : 1)) }) },
+                      extra: t('Não recebe curas nem novos fortalecimentos por {count} turno(s) da equipe.', { count: Math.max(0, (unit.burnExpiresAt ?? 0) - state.teams[side].turns - (state.activeSide === side ? 0 : 1)) }) },
                     { active: unit.reflectionExpiresAt != null, id: unit.reflectionAbilityId ?? 'damage-reflection', label: 'Efeito ativo: reflexão de dano',
-                      extra: t('Devolve {percent}% do dano direto ao agressor, sem reduzir o dano recebido.', { percent: unit.reflectionPercent ?? 0 }) },
+                      extra: t('Devolve {percent}% do dano direto ao agressor, sem reduzir o dano recebido.', { percent: unit.reflectionPercent ?? 0 }) + (unit.reflectionExpiresAfterEnemyTurn != null
+                        ? ' ' + t('{count} turno(s) inimigo(s) restantes.', { count: Math.max(0, unit.reflectionExpiresAfterEnemyTurn - state.teams[side === 'player' ? 'enemy' : 'player'].turns + (state.activeSide !== side ? 1 : 0)) }) : '') },
                     { active: unit.concentrationExpiresAt != null, id: unit.concentrationAbilityId ?? 'deep-concentration', label: 'Efeito ativo: concentração',
                       extra: t('Sem usar habilidades por {count} turno(s) da equipe; depois completa a energia.', { count: Math.max(0, (unit.concentrationExpiresAt ?? 0) - state.teams[side].turns - (state.activeSide === side ? 0 : 1)) }) },
                   ] as const).map((effect) => effect.active && state.abilities[effect.id] ? <li key={effect.label}>
                     <AbilityTooltip ability={state.abilities[effect.id]} resetKey={tooltipReset} focusable extra={effect.extra}>
                       <img src={state.abilities[effect.id].icon} alt={t(effect.label)} />
+                    </AbilityTooltip>
+                  </li> : null)}
+                  {(unit.curses ?? []).map((curse) => state.abilities[curse.abilityId] ? <li key={`${curse.casterId}:${curse.abilityId}`}>
+                    <AbilityTooltip ability={state.abilities[curse.abilityId]} resetKey={tooltipReset} focusable
+                      extra={t('Eliminado ao fim de {count} turno(s) da equipe se o invocador sobreviver.', { count: Math.max(0, curse.expiresAfterTeamTurn - state.teams[side].turns + (state.activeSide === side ? 1 : 0)) })}>
+                      <img src={state.abilities[curse.abilityId].icon} alt={t('Efeito ativo: maldição')} />
                     </AbilityTooltip>
                   </li> : null)}
                   {(unit.bleedTurns ?? 0) > 0 && state.abilities['quick-slash'] && <li>
@@ -364,8 +375,10 @@ export function BattleScreen({ initialBattle, title, onBack, onSessionExpired, m
                 const selected = chosen?.abilityId === id;
                 const noTarget = ability.target === 'defeated-ally'
                   ? !state.teams.player.units.some((entry) => entry.hp === 0)
-                  : ability.target === 'enemy' ? !state.teams.enemy.units.some((entry) => entry.hp > 0) : false;
-                const attackBlocked = unit.attackBlockedExpiresAt != null && ability.effects.some((effect) => ['damage', 'drain', 'bleed'].includes(effect.kind));
+                  : ability.target === 'enemy' ? !state.teams.enemy.units.some((entry) => entry.hp > 0)
+                  : ability.target === 'self' ? !canReceiveAbility(unit, ability)
+                  : ability.target === 'ally' || ability.target === 'all-allies' ? !state.teams.player.units.some((entry) => entry.hp > 0 && canReceiveAbility(entry, ability)) : false;
+                const attackBlocked = unit.attackBlockedExpiresAt != null && ability.effects.some((effect) => ['damage', 'drain', 'bleed', 'death-curse'].includes(effect.kind));
                 const disabled = !player || busy || !playerTurn || unit.hp <= 0 || unit.abilitiesBlockedExpiresAt != null || unit.concentrationExpiresAt != null || attackBlocked
                   || (!!chosen && !selected) || (!!pending && pending.actorId !== unit.id)
                   || (!selected && (ability.energyCost > energy || noTarget));
