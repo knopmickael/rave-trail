@@ -28,6 +28,7 @@ export function BattleScreen({ initialBattle, title, onBack, onSessionExpired, m
   const [now, setNow] = useState(Date.now);
   const [events, setEvents] = useState<BattleEvent[]>(initialBattle.log ?? []);
   const [error, setError] = useState('');
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
   const [busy, setBusy] = useState(false);
   const [revealedEnemyActions, setRevealedEnemyActions] = useState(0);
   const [dependencyWarning, setDependencyWarning] = useState<{ removed: string; dependents: BattleAction[] } | null>(null);
@@ -154,6 +155,15 @@ export function BattleScreen({ initialBattle, title, onBack, onSessionExpired, m
     setQueue(preserveDraft && record.state.activeSide === 'player' ? record.combo?.actions ?? [] : []);
     if (!preserveDraft || changedTurn) setPending(null);
   }
+
+  useEffect(() => {
+    const preference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!preference) return;
+    const update = () => setReducedMotion(preference.matches);
+    preference.addEventListener('change', update);
+    update();
+    return () => preference.removeEventListener('change', update);
+  }, []);
 
   useEffect(() => {
     if (multiplayer) acceptBattle(multiplayer.record, multiplayer.record.log ?? [], true);
@@ -399,7 +409,10 @@ export function BattleScreen({ initialBattle, title, onBack, onSessionExpired, m
     </section>;
   }
 
-  return <main className={`battle-page${targetingEnemy ? ' battle-page--targeting' : ''}`} style={{ backgroundImage: `linear-gradient(#12312918, #12312945), url("${finalBattle ? assets.finalBattle : assets.battle}")` }}>
+  return <main className={`battle-page${targetingEnemy ? ' battle-page--targeting' : ''}`} style={{ backgroundImage: `url("${finalBattle ? assets.finalBattle : assets.battle}")` }}>
+    {!reducedMotion && <video className="battle-background-video" key={finalBattle ? assets.finalBattleVideo : assets.battleVideo}
+      src={finalBattle ? assets.finalBattleVideo : assets.battleVideo} poster={finalBattle ? assets.finalBattle : assets.battle}
+      autoPlay loop muted playsInline disablePictureInPicture tabIndex={-1} aria-hidden="true" />}
     <header className="battle-header">
       <div className="battle-heading"><h1>{text(title)}</h1><p>{t('Turno {number} · {status}', { number: state.turn, status: t(active ? state.activeSide === 'player' ? 'Sua vez' : battle.botActsAt ? 'Turno do BOT COM' : 'Turno do adversário' : state.status === 'victory' ? 'Vitória' : state.status === 'abandoned' ? 'Desistência' : 'Derrota') })}</p></div>
       {active && <div className="battle-turn-controls">

@@ -110,7 +110,13 @@ it.each(['path-1-encounter-1', 'path-1-encounter-6', FINAL_ENCOUNTER_ID, null])(
   const { container } = render(<BattleScreen initialBattle={{ ...initial(), encounterId }} title="Batalha" {...handlers()} />);
   expect((container.firstElementChild as HTMLElement).style.backgroundImage).toContain(encounterId === FINAL_ENCOUNTER_ID
     ? 'fight-exal-background.png' : 'fight-background.png');
-  expect(container.querySelector('video')).toBeNull();
+  const video = container.querySelector('video');
+  expect(video).toHaveAttribute('src', encounterId === FINAL_ENCOUNTER_ID
+    ? '/media/images/bg-fight-exal.mp4' : '/media/images/bg-fight-default.mp4');
+  expect(video).toHaveAttribute('autoplay');
+  expect(video).toHaveAttribute('loop');
+  expect(video).toHaveProperty('muted', true);
+  expect(video).toHaveAttribute('playsinline');
 });
 
 it('substitui o único Ravi por Berserk com novas habilidades e registra a transformação após o turno oficial', async () => {

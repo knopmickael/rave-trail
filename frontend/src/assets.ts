@@ -13,5 +13,7 @@ export const assets = {
   battleLoseAudio: '/media/audio/battle-lose.mp3',
   battle: '/media/images/fight-background.png',
   finalBattle: '/media/images/fight-exal-background.png',
+  battleVideo: '/media/images/bg-fight-default.mp4',
+  finalBattleVideo: '/media/images/bg-fight-exal.mp4',
   campaignMap: '/media/campaigns/mapa-campanha-01.png',
 };
