@@ -144,8 +144,8 @@ export const abilities = {
   },
   'damage-reflection': {
     id: 'damage-reflection', name: 'Repelir dano', energyCost: 30, target: 'ally', icon: '/media/abilities/damage-reflection.png',
-    description: 'Protege um aliado no próximo turno inimigo: devolve ao agressor 50% do dano direto efetivamente recebido, sem reduzir o dano sofrido. Não reflete sangramento ou outros danos por turno.',
-    effects: [{ kind: 'damage-reflection', percent: 50, teamTurns: 1 }],
+    description: 'Protege um aliado nos próximos 2 turnos da equipe inimiga: devolve ao agressor 50% do dano direto efetivamente recebido, ignorando Guarda, Proteção coletiva, Proteção divina e Invulnerabilidade do agressor, sem reduzir o dano sofrido. Não reflete sangramento ou outros danos por turno.',
+    effects: [{ kind: 'damage-reflection', percent: 50, teamTurns: 2 }],
   },
   'deep-concentration': {
     id: 'deep-concentration', name: 'Concentração profunda', energyCost: 45, target: 'self', icon: '/media/abilities/deep-concentration.png',

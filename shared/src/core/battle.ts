@@ -200,18 +200,13 @@ function takeDamage(unit: Fighter, amount: number, events: BattleEvent[], metada
   return previousHp - unit.hp;
 }
 
-function reflectDamage(state: BattleState, actor: Fighter, target: Fighter, damage: number, events: BattleEvent[], actionId: string) {
+function reflectDamage(actor: Fighter, target: Fighter, damage: number, events: BattleEvent[], actionId: string) {
   if (target.reflectionExpiresAt == null || damage <= 0 || actor.hp <= 0) return;
   const reflected = Math.floor(damage * (target.reflectionPercent ?? 0) / 100);
   if (reflected <= 0) return;
   const metadata = { actionId: `${actionId}:reflection:${target.id}`, actorId: target.id, abilityId: target.reflectionAbilityId ?? undefined, targetIds: [actor.id] };
-  if (actor.invulnerableExpiresAt != null) {
-    events.push({ kind: 'guard', message: `${actor.name} está invulnerável e não recebe o dano refletido.`, ...metadata });
-    return;
-  }
-  const reduction = actor.guardExpiresAt == null ? 0 : guardReduction(state, actor);
-  // Reflected damage is applied directly, never through this reaction again.
-  const applied = takeDamage(actor, Math.max(0, reflected - reduction), events, metadata);
+  // Reflected damage bypasses shields and never triggers another reflection.
+  const applied = takeDamage(actor, reflected, events, metadata);
   events.push({ kind: 'damage', message: `${target.name} reflete ${applied} de dano em ${actor.name}.`, ...metadata });
   if (actor.hp === 0) events.push({ kind: 'defeated', message: `${actor.name} foi derrotado.`, ...metadata });
 }
@@ -472,7 +467,7 @@ export function previewActions(initial: BattleState, actions: readonly BattleAct
                 events.push({ kind: 'energy', message: `A equipe de ${target.name} perde ${lost} de energia.`, ...targetMetadata });
               }
               if (target.hp === 0) events.push({ kind: 'defeated', message: `${target.name} foi derrotado.`, ...targetMetadata });
-              reflectDamage(state, actor, target, appliedDamage, events, actionId);
+              reflectDamage(actor, target, appliedDamage, events, actionId);
             }
             if (effect.kind === 'drain' && actor.hp > 0) heal(actor, appliedDamage, events, metadata);
           } else if (effect.kind === 'heal') {

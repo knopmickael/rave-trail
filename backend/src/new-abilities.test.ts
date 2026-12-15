@@ -33,7 +33,7 @@ it('publica o novo balanceamento e as cinco habilidades com seus contratos e ass
   expect(abilities['quick-slash']).toMatchObject({ energyCost: 35, effects: [{ kind: 'damage', amount: 25 }, { kind: 'bleed', amount: 5, turns: 3 }] });
   expect(abilities['wolfs-howl']).toMatchObject({ effects: [{ kind: 'damage', amount: 25 }, { kind: 'burn', teamTurns: 3 }] });
   expect(abilities['fury-scream']).toMatchObject({ energyCost: 60, effects: [{ kind: 'damage', amount: 45 }] });
-  expect(abilities['damage-reflection']).toMatchObject({ energyCost: 30, target: 'ally', effects: [{ kind: 'damage-reflection', percent: 50, teamTurns: 1 }], icon: '/media/abilities/damage-reflection.png' });
+  expect(abilities['damage-reflection']).toMatchObject({ energyCost: 30, target: 'ally', effects: [{ kind: 'damage-reflection', percent: 50, teamTurns: 2 }], icon: '/media/abilities/damage-reflection.png' });
   expect(abilities['deep-concentration']).toMatchObject({ energyCost: 45, target: 'self', effects: [{ kind: 'concentration', teamTurns: 2 }] });
   expect(abilities['dragons-roar']).toMatchObject({ energyCost: 35, target: 'enemy', effects: [{ kind: 'damage', amount: 25 }, { kind: 'ability-block', teamTurns: 1 }] });
   expect(abilities['seismic-explosion']).toMatchObject({ energyCost: 50, target: 'all-enemies', effects: [{ kind: 'damage', amount: 35 }] });
@@ -119,12 +119,12 @@ it('reflexão fatal interrompe os próximos golpes em área e não permite dreno
   expect(drain.teams.enemy.units[0].hp).toBe(0);
 });
 
-it('dano devolvido respeita a Guarda e a Invulnerabilidade do agressor', () => {
+it('dano devolvido ignora a Guarda e a Invulnerabilidade do agressor', () => {
   const state = executeTurn(battle(), [action('player-1', 'reflection', 'player-0')]).state;
   Object.assign(state.teams.enemy.units[0], { guardExpiresAt: 20, guardReduction: 5 });
-  expect(previewActions(state, [action('enemy-0', 'hit', 'player-0')]).state.teams.enemy.units[0].hp).toBe(93);
+  expect(previewActions(state, [action('enemy-0', 'hit', 'player-0')]).state.teams.enemy.units[0].hp).toBe(88);
   state.teams.enemy.units[0].invulnerableExpiresAt = 99;
-  expect(previewActions(state, [action('enemy-0', 'hit', 'player-0')]).state.teams.enemy.units[0].hp).toBe(100);
+  expect(previewActions(state, [action('enemy-0', 'hit', 'player-0')]).state.teams.enemy.units[0].hp).toBe(88);
 });
 
 it('concentração bloqueia dois turnos futuros e completa a energia quando o usuário volta a agir', () => {

@@ -25,6 +25,33 @@ it('Repelir dano custa 30 e devolve metade do dano recebido após a redução de
   expect(hit.teams.enemy.units[0].hp).toBe(95);
 });
 
+it.each([false, true])('Repelir dano protege os dois próximos turnos inimigos e expira antes do terceiro (extras: %s)', (extraTurns) => {
+  const initial = battle();
+  initial.teams.player.extraTurns = 1;
+  let state = executeTurn(initial, [action('player-1', 'damage-reflection', 'player-0')]).state;
+  state = skip(state);
+  if (extraTurns) state.teams.enemy.extraTurns = 2;
+  for (let turn = 1; turn <= 3; turn++) {
+    expect(state.activeSide).toBe('enemy');
+    expect(state.teams.enemy.turns).toBe(turn);
+    state = executeTurn(state, [action('enemy-0', 'simple-strike', 'player-0')]).state;
+    expect(state.teams.player.units[0].hp).toBe([80, 60, 40][turn - 1]);
+    expect(state.teams.enemy.units[0].hp).toBe([90, 80, 80][turn - 1]);
+    if (turn < 3 && !extraTurns) state = skip(state);
+  }
+});
+
+it.each(['guard', 'female-special', 'divine-protection', 'fast-move'] as const)('o dano devolvido ignora %s do agressor sem remover o escudo', (shield) => {
+  const state = executeTurn(battle(), [action('player-1', 'damage-reflection', 'player-0')]).state;
+  Object.assign(state.teams.enemy.units[0], shield === 'fast-move'
+    ? { invulnerableExpiresAt: 99 }
+    : { guardExpiresAt: 99, guardAbilityId: shield, guardReduction: 10 });
+  const hit = previewActions(state, [action('enemy-0', 'simple-strike', 'player-0')]).state;
+  expect(hit.teams.player.units[0].hp).toBe(80);
+  expect(hit.teams.enemy.units[0].hp).toBe(90);
+  expect(hit.teams.enemy.units[0][shield === 'fast-move' ? 'invulnerableExpiresAt' : 'guardExpiresAt']).toBe(99);
+});
+
 it('Golpe simples II causa 25 de dano', () => {
   const hit = previewActions(battle(), [action('player-0', 'simple-strike-ii', 'enemy-0')]).state;
   expect(hit.teams.enemy.units[0].hp).toBe(75);

@@ -19,7 +19,7 @@ it('publica o balanceamento no CMS e atualiza autoria anterior preservando efeit
   const reflection = catalog.abilities.find((a) => a.id === 'damage-reflection')!;
   const retaliation = catalog.abilities.find((a) => a.id === 'retaliation')!;
   const strike = catalog.abilities.find((a) => a.id === 'simple-strike-ii')!;
-  expect(reflection).toMatchObject({ energyCost: 30, effects: [{ kind: 'damage-reflection', percent: 50, teamTurns: 1 }] });
+  expect(reflection).toMatchObject({ energyCost: 30, effects: [{ kind: 'damage-reflection', percent: 50, teamTurns: 2 }] });
   expect(retaliation.effects).toEqual([{ kind: 'dispel-shields' }, { kind: 'shield-block', teamTurns: 2 }]);
   expect(strike.effects).toEqual([{ kind: 'damage', amount: 25 }]);
 
@@ -41,4 +41,22 @@ it('publica o balanceamento no CMS e atualiza autoria anterior preservando efeit
   await cms.save('abilities', { ...next.abilities.find((a) => a.id === reflection.id)!, energyCost: 42 }, false);
   await seedDatabase(pool); await migrate(pool);
   expect((await cms.catalog()).abilities.find((a) => a.id === reflection.id)?.energyCost).toBe(42);
+});
+
+it('migra a duração de Repelir dano para dois turnos preservando custo e efeitos extras do CMS', async () => {
+  const before = (await cms.catalog()).abilities.find((a) => a.id === 'damage-reflection')!;
+  await cms.save('abilities', { ...before, name: 'Reflexão personalizada', energyCost: 42, effects: [
+    { kind: 'damage-reflection', percent: 50, teamTurns: 1 }, { kind: 'heal', amount: 5 },
+  ] }, false);
+  await pool.query('DELETE FROM schema_migrations WHERE name=$1', ['059_reflection_two_turns_and_shield_bypass.sql']);
+  await migrate(pool); await seedDatabase(pool);
+  const reflection = (await cms.catalog()).abilities.find((a) => a.id === 'damage-reflection')!;
+  expect(reflection).toMatchObject({ name: 'Reflexão personalizada', energyCost: 42, effects: [
+    { kind: 'damage-reflection', percent: 50, teamTurns: 2 }, { kind: 'heal', amount: 5 },
+  ] });
+  await cms.save('abilities', { ...reflection, effects: [{ kind: 'damage-reflection', percent: 50, teamTurns: 3 }] }, false);
+  await migrate(pool); await seedDatabase(pool);
+  expect((await cms.catalog()).abilities.find((a) => a.id === reflection.id)?.effects).toEqual([
+    { kind: 'damage-reflection', percent: 50, teamTurns: 3 },
+  ]);
 });

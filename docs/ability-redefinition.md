@@ -3,6 +3,7 @@
 Implementação dos requisitos de `todo-list.md`. Publique o motor, frontend e a
 migration `055_burn_reflection_and_concentration.sql` juntos.
 O rebalanceamento da migration **058** ajusta Repelir dano, Golpe simples II e Retaliação.
+A migration **059** amplia Repelir dano para dois turnos inimigos; o motor passa a ignorar escudos do agressor no dano devolvido.
 
 ## Catálogo
 
@@ -11,7 +12,7 @@ O rebalanceamento da migration **058** ajusta Repelir dano, Golpe simples II e R
 | Corte rápido | 35 | 25 de dano imediato e sangramento de 5 nos três próximos turnos da equipe alvo. |
 | Uivo do lobo | 35 | 25 de dano e queimadura por três turnos da equipe alvo; não bloqueia mais suas ações. |
 | Fúria devastadora | 60 | 45 de dano em cada inimigo vivo. |
-| Repelir dano | 30 | Um aliado devolve 50% do dano direto recebido no próximo turno inimigo. |
+| Repelir dano | 30 | Um aliado devolve 50% do dano direto recebido nos próximos dois turnos inimigos; o dano devolvido ignora escudos do agressor. |
 | Concentração profunda | 45 | Usuário passa os próximos dois turnos de sua equipe sem agir; depois completa a energia da equipe até 100. |
 | Rugido do dragão | 35 | 25 de dano e bloqueio de todas as habilidades no próximo turno da equipe alvo. |
 | Explosão sísmica | 50 | 35 de dano em cada inimigo vivo. |
@@ -33,11 +34,13 @@ O arquivo correto de Trono de gelo é `frozen-throne.png`.
   Expira antes dos efeitos de início do quarto turno da equipe afetada.
 - **Reflexão:** não absorve dano. Calcula `floor(dano efetivamente recebido * 50/100)`
   por golpe direto, inclusive dreno, descontando antes a defesa e o limite de HP do
-  aliado. O dano devolvido respeita a Guarda, Invulnerabilidade e Benção divina do
-  agressor; não recebe bônus de ataque nem gera outra reflexão. Sangramento não
+  aliado. O dano devolvido ignora Guarda, Proteção coletiva/divina e Invulnerabilidade
+  do agressor, mas respeita Benção divina; não recebe bônus de ataque nem gera outra reflexão. Sangramento não
   reflete. Pode acontecer mesmo em um golpe fatal no aliado. Se matar o agressor,
   interrompe os golpes restantes da habilidade, e o dreno não o ressuscita.
   Reaplicar substitui o percentual/prazo; Retaliação não remove esse efeito.
+  Repelir dano dura os próximos dois turnos inimigos (próximo + seguinte), inclusive
+  extras, e expira ao encerrar o segundo. Turnos do time protegido não consomem a duração.
 - **Bloqueio de escudos:** Retaliação combina `dispel-shields` e `shield-block`.
   Bloqueia Guarda (incluindo Proteção coletiva/divina) e Invulnerabilidade por dois
   turnos da equipe alvo, inclusive extras. Expira antes do terceiro turno dessa
