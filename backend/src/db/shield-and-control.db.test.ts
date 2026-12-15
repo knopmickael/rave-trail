@@ -67,7 +67,7 @@ it('migra conteúdo anterior mesmo com edições CMS, preservando campos alheios
   // Mesmo JSON persistido por partidas oficiais, em tabela isolada do teste.
   await pool.query('CREATE TABLE saved_snapshot (state jsonb NOT NULL)');
   await pool.query('INSERT INTO saved_snapshot VALUES ($1)', [JSON.stringify(snapshot)]);
-  await pool.query("DELETE FROM schema_migrations WHERE name IN ('044_divine_protection_retaliation_and_wolfs_howl.sql','045_wolfs_howl_one_turn.sql','046_chapter_one_expansion.sql','049_execution_and_heal_plus_energy.sql')");
+  await pool.query("DELETE FROM schema_migrations WHERE name IN ('044_divine_protection_retaliation_and_wolfs_howl.sql','045_wolfs_howl_one_turn.sql','046_chapter_one_expansion.sql','049_execution_and_heal_plus_energy.sql','058_reflection_retaliation_and_simple_strike_balance.sql')");
   await migrate(pool);
   await seedDatabase(pool);
   await migrate(pool);

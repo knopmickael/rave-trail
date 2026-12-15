@@ -195,6 +195,8 @@ export const messages = {
   'Impedido de usar habilidades por {count} turno(s) da equipe.': 'Unable to use abilities for {count} team turn(s).',
   'Efeito ativo: habilidades bloqueadas': 'Active effect: abilities blocked',
   'Efeito ativo: queimadura': 'Active effect: burn',
+  'Efeito ativo: escudos bloqueados': 'Active effect: shields blocked',
+  'Não recebe novos escudos por {count} turno(s) da equipe.': 'Cannot receive new shields for {count} team turn(s).',
   'Efeito ativo: reflexão de dano': 'Active effect: damage reflection',
   'Efeito ativo: concentração': 'Active effect: concentration',
   'Não recebe curas nem novos escudos por {count} turno(s) da equipe.': 'Cannot receive healing or new shields for {count} team turn(s).',

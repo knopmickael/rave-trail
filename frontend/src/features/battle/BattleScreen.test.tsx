@@ -274,6 +274,19 @@ it.each(['heal', 'internal-strength', 'divine-boon', 'damage-reflection'] as con
   expect(screen.getByRole('button', { name: 'Alvo: Anna de Berdal' })).toBeEnabled();
 });
 
+it('mostra o bloqueio de Retaliação com duração e desabilita apenas habilidades de escudo', async () => {
+  const record = initial(); record.state.teams.player.energy = 100;
+  Object.assign(record.state.teams.player.units[0], { shieldsBlockedExpiresAt: 3, shieldBlockAbilityId: 'retaliation' });
+  render(<BattleScreen initialBattle={record} title="Batalha" {...handlers()} />);
+  expect(skill('Guarda')).toBeDisabled();
+  expect(skill('Golpe simples')).toBeEnabled();
+  expect(skill('Reter energia')).toBeEnabled();
+  const icon = screen.getByRole('img', { name: 'Efeito ativo: escudos bloqueados' });
+  expect(icon).toHaveAttribute('src', '/media/abilities/retaliation.png');
+  await userEvent.setup().hover(icon);
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('Não recebe novos escudos por 2 turno(s) da equipe.');
+});
+
 it('informa o prazo da maldição e conta a Guarda pelos turnos inimigos', async () => {
   const record = initial();
   Object.assign(record.state.teams.player.units[0], { guardExpiresAt: 99, guardExpiresAfterEnemyTurn: 2,

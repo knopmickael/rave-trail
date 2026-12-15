@@ -341,6 +341,8 @@ export function BattleScreen({ initialBattle, title, onBack, onSessionExpired, m
                     </AbilityTooltip></li> : null;
                   })()}
                   {([
+                    { active: unit.shieldsBlockedExpiresAt != null, id: unit.shieldBlockAbilityId ?? 'retaliation', label: 'Efeito ativo: escudos bloqueados',
+                      extra: t('Não recebe novos escudos por {count} turno(s) da equipe.', { count: Math.max(0, (unit.shieldsBlockedExpiresAt ?? 0) - state.teams[side].turns - (state.activeSide === side ? 0 : 1)) }) },
                     { active: unit.burnExpiresAt != null, id: unit.burnAbilityId ?? 'wolfs-howl', label: 'Efeito ativo: queimadura',
                       extra: t('Não recebe curas nem novos fortalecimentos por {count} turno(s) da equipe.', { count: Math.max(0, (unit.burnExpiresAt ?? 0) - state.teams[side].turns - (state.activeSide === side ? 0 : 1)) }) },
                     { active: unit.reflectionExpiresAt != null, id: unit.reflectionAbilityId ?? 'damage-reflection', label: 'Efeito ativo: reflexão de dano',

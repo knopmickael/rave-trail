@@ -3,7 +3,7 @@ import { abilities, type AbilityDefinition } from '@game/content/abilities.js';
 import { units } from '@game/content/units.js';
 import { createBattle, executeTurn, planEnemyTurn, previewActions, type BattleAction, type BattleState } from '@game/core/battle.js';
 
-// Contratos explícitos permitem exercitar o motor antes de existir o catálogo novo.
+// Contratos explícitos preservam os efeitos dos snapshots anteriores ao novo balanceamento.
 const divine: AbilityDefinition = { id: 'divine-protection', name: 'Proteção divina', description: 'Escudo com cura por turno.',
   energyCost: 35, target: 'all-allies', icon: '/media/abilities/divine-protection.png',
   effects: [{ kind: 'guard', reduction: 10, teamTurns: 3, healPerTurn: 10 }] };
@@ -60,7 +60,7 @@ it('renovar Proteção divina não acumula cura e somente turnos extras inimigos
   expect(battle.teams.player.units[0].guardExpiresAt).toBeNull();
 });
 
-it('Retaliação remove todos os escudos e a cura vinculada sem apagar sangramento ou bônus de ataque', () => {
+it('snapshot legado de Retaliação remove escudos e cura vinculada sem bloquear novos escudos', () => {
   const state = initial();
   state.teams.player.units[0].hp = 40;
   let battle = executeTurn(state, [action('player-0', divine.id)]).state;

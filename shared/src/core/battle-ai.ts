@@ -35,6 +35,7 @@ function positionKey(state: BattleState) {
           unit.bleedTurns, unit.bleedAmount, remaining(unit.invulnerableExpiresAt, opponentTurns),
           remaining(unit.attackBlockedExpiresAt, team.turns), remaining(unit.abilitiesBlockedExpiresAt, team.turns),
           unit.abilityBlockAbilityId, unit.deathWardAbilityId, unit.damageBoostAmount,
+          remaining(unit.shieldsBlockedExpiresAt, team.turns), unit.shieldBlockAbilityId,
           remaining(unit.damageBoostStartsAt, team.turns), remaining(unit.damageBoostExpiresAt, team.turns),
           unit.attackBlockAbilityId, remaining(unit.burnExpiresAt, team.turns), unit.burnAbilityId,
           remaining(unit.reflectionExpiresAt, opponentTurns), unit.reflectionPercent, unit.reflectionAbilityId,

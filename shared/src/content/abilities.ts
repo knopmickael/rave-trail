@@ -5,6 +5,7 @@ export type AbilityEffect =
   | { readonly kind: 'revive'; readonly hpRatio: number }
   | { readonly kind: 'guard'; readonly reduction: number; readonly teamTurns: number; readonly healPerTurn?: number }
   | { readonly kind: 'dispel-shields' }
+  | { readonly kind: 'shield-block'; readonly teamTurns: number }
   | { readonly kind: 'ability-block'; readonly teamTurns: number }
   | { readonly kind: 'prevent-defeat' }
   | { readonly kind: 'restore-energy'; readonly amount: number }
@@ -35,7 +36,7 @@ export const abilities = {
   },
   'simple-strike-ii': {
     id: 'simple-strike-ii', name: 'Golpe simples II', energyCost: 20, target: 'enemy', icon: '/media/abilities/simple-strike-II.png',
-    description: 'Causa 30 de dano a um inimigo.', effects: [{ kind: 'damage', amount: 30 }],
+    description: 'Causa 25 de dano a um inimigo.', effects: [{ kind: 'damage', amount: 25 }],
   },
   guard: {
     id: 'guard', name: 'Guarda', energyCost: 10, target: 'self', icon: '/media/abilities/guard.jpg',
@@ -123,8 +124,8 @@ export const abilities = {
   },
   retaliation: {
     id: 'retaliation', name: 'Retaliação', energyCost: 30, target: 'all-enemies', icon: '/media/abilities/retaliation.png',
-    description: 'Remove imediatamente todos os escudos dos inimigos vivos, incluindo Guarda, Proteção coletiva, Proteção divina e Invulnerabilidade. Também interrompe a cura vinculada ao escudo removido.',
-    effects: [{ kind: 'dispel-shields' }],
+    description: 'Remove imediatamente todos os escudos dos inimigos vivos, incluindo Guarda, Proteção coletiva, Proteção divina e Invulnerabilidade. Também interrompe a cura vinculada ao escudo removido e impede novos escudos pelos próximos 2 turnos da equipe deles.',
+    effects: [{ kind: 'dispel-shields' }, { kind: 'shield-block', teamTurns: 2 }],
   },
   'wolfs-howl': {
     id: 'wolfs-howl', name: 'Uivo do lobo', energyCost: 35, target: 'enemy', icon: '/media/abilities/wolfs-howl.png',
@@ -142,9 +143,9 @@ export const abilities = {
     effects: [{ kind: 'prevent-defeat' }],
   },
   'damage-reflection': {
-    id: 'damage-reflection', name: 'Repelir dano', energyCost: 35, target: 'ally', icon: '/media/abilities/damage-reflection.png',
-    description: 'Protege um aliado no próximo turno inimigo: devolve ao agressor 30% do dano direto efetivamente recebido, sem reduzir o dano sofrido. Não reflete sangramento ou outros danos por turno.',
-    effects: [{ kind: 'damage-reflection', percent: 30, teamTurns: 1 }],
+    id: 'damage-reflection', name: 'Repelir dano', energyCost: 30, target: 'ally', icon: '/media/abilities/damage-reflection.png',
+    description: 'Protege um aliado no próximo turno inimigo: devolve ao agressor 50% do dano direto efetivamente recebido, sem reduzir o dano sofrido. Não reflete sangramento ou outros danos por turno.',
+    effects: [{ kind: 'damage-reflection', percent: 50, teamTurns: 1 }],
   },
   'deep-concentration': {
     id: 'deep-concentration', name: 'Concentração profunda', energyCost: 45, target: 'self', icon: '/media/abilities/deep-concentration.png',

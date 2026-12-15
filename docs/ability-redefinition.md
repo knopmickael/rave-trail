@@ -2,6 +2,7 @@
 
 Implementação dos requisitos de `todo-list.md`. Publique o motor, frontend e a
 migration `055_burn_reflection_and_concentration.sql` juntos.
+O rebalanceamento da migration **058** ajusta Repelir dano, Golpe simples II e Retaliação.
 
 ## Catálogo
 
@@ -10,11 +11,13 @@ migration `055_burn_reflection_and_concentration.sql` juntos.
 | Corte rápido | 35 | 25 de dano imediato e sangramento de 5 nos três próximos turnos da equipe alvo. |
 | Uivo do lobo | 35 | 25 de dano e queimadura por três turnos da equipe alvo; não bloqueia mais suas ações. |
 | Fúria devastadora | 60 | 45 de dano em cada inimigo vivo. |
-| Repelir dano | 35 | Um aliado devolve 30% do dano direto recebido no próximo turno inimigo. |
+| Repelir dano | 30 | Um aliado devolve 50% do dano direto recebido no próximo turno inimigo. |
 | Concentração profunda | 45 | Usuário passa os próximos dois turnos de sua equipe sem agir; depois completa a energia da equipe até 100. |
 | Rugido do dragão | 35 | 25 de dano e bloqueio de todas as habilidades no próximo turno da equipe alvo. |
 | Explosão sísmica | 50 | 35 de dano em cada inimigo vivo. |
 | Trono de gelo | 45 | Bloqueia ataques de todos os inimigos nos próximos dois turnos da equipe deles. |
+| Golpe simples II | 20 | Causa 25 de dano a um inimigo. |
+| Retaliação | 30 | Remove escudos e cura vinculada dos inimigos vivos; impede novos escudos por dois turnos da equipe afetada. |
 
 As cinco novas habilidades ficam disponíveis no catálogo e nos seletores visuais
 do CMS, sem alterar automaticamente os quatro slots dos personagens. Seus assets
@@ -28,13 +31,18 @@ O arquivo correto de Trono de gelo é `frozen-throne.png`.
   existentes nem impede energia, ressurreição, Benção divina ou reflexão. A cura
   vinculada continua contando sua duração, mas os ticks bloqueados não são repostos.
   Expira antes dos efeitos de início do quarto turno da equipe afetada.
-- **Reflexão:** não absorve dano. Calcula `floor(dano efetivamente recebido * 30/100)`
+- **Reflexão:** não absorve dano. Calcula `floor(dano efetivamente recebido * 50/100)`
   por golpe direto, inclusive dreno, descontando antes a defesa e o limite de HP do
   aliado. O dano devolvido respeita a Guarda, Invulnerabilidade e Benção divina do
   agressor; não recebe bônus de ataque nem gera outra reflexão. Sangramento não
   reflete. Pode acontecer mesmo em um golpe fatal no aliado. Se matar o agressor,
   interrompe os golpes restantes da habilidade, e o dreno não o ressuscita.
   Reaplicar substitui o percentual/prazo; Retaliação não remove esse efeito.
+- **Bloqueio de escudos:** Retaliação combina `dispel-shields` e `shield-block`.
+  Bloqueia Guarda (incluindo Proteção coletiva/divina) e Invulnerabilidade por dois
+  turnos da equipe alvo, inclusive extras. Expira antes do terceiro turno dessa
+  equipe. Escudos coletivos pulam os alvos bloqueados; cura, bônus de ataque,
+  Benção divina e reflexão continuam permitidos.
 - **Concentração:** somente no próprio usuário. A ação de aplicação é seguida por
   dois turnos futuros bloqueados; no início do turno seguinte, se ainda estiver
   vivo, o usuário completa a energia compartilhada até 100. Aliados continuam

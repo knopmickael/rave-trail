@@ -37,6 +37,8 @@ export interface Fighter {
   attackBlockAbilityId?: string | null;
   abilitiesBlockedExpiresAt?: number | null;
   abilityBlockAbilityId?: string | null;
+  shieldsBlockedExpiresAt?: number | null;
+  shieldBlockAbilityId?: string | null;
   deathWardAbilityId?: string | null;
   damageBoostAmount?: number;
   damageBoostStartsAt?: number | null;
@@ -87,8 +89,9 @@ function isAttackAbility(ability: AbilityDefinition) {
 
 const positiveEffects = new Set(['heal', 'guard', 'invulnerable', 'prevent-defeat', 'damage-boost', 'damage-reflection', 'concentration']);
 export function canReceiveAbility(unit: Fighter, ability: AbilityDefinition) {
-  return unit.burnExpiresAt == null || !['ally', 'self', 'all-allies'].includes(ability.target)
-    || !ability.effects.some((effect) => positiveEffects.has(effect.kind));
+  if (!['ally', 'self', 'all-allies'].includes(ability.target)) return true;
+  if (unit.shieldsBlockedExpiresAt != null && ability.effects.some((effect) => effect.kind === 'guard' || effect.kind === 'invulnerable')) return false;
+  return unit.burnExpiresAt == null || !ability.effects.some((effect) => positiveEffects.has(effect.kind));
 }
 
 function guardReduction(state: BattleState, unit: Fighter) {
@@ -127,6 +130,8 @@ function clearEffects(unit: Fighter) {
   unit.attackBlockAbilityId = null;
   unit.abilitiesBlockedExpiresAt = null;
   unit.abilityBlockAbilityId = null;
+  unit.shieldsBlockedExpiresAt = null;
+  unit.shieldBlockAbilityId = null;
   unit.deathWardAbilityId = null;
   unit.damageBoostAmount = 0;
   unit.damageBoostStartsAt = null;
@@ -224,6 +229,10 @@ function beginTurn(state: BattleState, side: BattleSide, events: BattleEvent[]) 
   team.turns++;
   team.energy = clamp(team.energy + 15, 100);
   for (const unit of team.units) {
+    if (unit.shieldsBlockedExpiresAt != null && unit.shieldsBlockedExpiresAt <= team.turns) {
+      unit.shieldsBlockedExpiresAt = null; unit.shieldBlockAbilityId = null;
+      events.push({ kind: 'guard', message: `${unit.name} pode voltar a receber escudos.`, targetIds: [unit.id] });
+    }
     if (unit.burnExpiresAt != null && unit.burnExpiresAt <= team.turns) {
       unit.burnExpiresAt = null; unit.burnAbilityId = null;
       events.push({ kind: 'guard', message: `A queimadura de ${unit.name} expirou.`, targetIds: [unit.id] });
@@ -394,12 +403,15 @@ export function previewActions(initial: BattleState, actions: readonly BattleAct
     if (ability.target === 'enemy' || ability.target === 'ally') {
       const targets = initial.teams[ability.target === 'enemy' ? other(side) : side].units;
       if (!targets.some((unit) => unit.id === action.targetId && unit.hp > 0)) throw new BattleRuleError('Escolha um alvo vivo e válido.');
-      if (!canReceiveAbility(targets.find((unit) => unit.id === action.targetId)!, ability)) throw new BattleRuleError('A queimadura impede que este alvo receba curas ou fortalecimentos.');
+      const target = targets.find((unit) => unit.id === action.targetId)!;
+      if (!canReceiveAbility(target, ability)) throw new BattleRuleError(target.burnExpiresAt != null
+        ? 'A queimadura impede que este alvo receba curas ou fortalecimentos.' : 'Este alvo está impedido de receber novos escudos.');
     } else if (ability.target === 'defeated-ally') {
       if (!initial.teams[side].units.some((unit) => unit.id === action.targetId && unit.hp === 0)) throw new BattleRuleError('Escolha um aliado derrotado e válido.');
     } else if (ability.target === 'self') {
       if (action.targetId !== undefined && action.targetId !== actor.id) throw new BattleRuleError('Esta habilidade protege somente o próprio usuário.');
-      if (!canReceiveAbility(actor, ability)) throw new BattleRuleError('A queimadura impede que este alvo receba curas ou fortalecimentos.');
+      if (!canReceiveAbility(actor, ability)) throw new BattleRuleError(actor.burnExpiresAt != null
+        ? 'A queimadura impede que este alvo receba curas ou fortalecimentos.' : 'Este alvo está impedido de receber novos escudos.');
     } else if (action.targetId !== undefined) throw new BattleRuleError('Esta habilidade não exige um alvo individual.');
     if (ability.target === 'all-allies' && !initial.teams[side].units.some((unit) => unit.hp > 0 && canReceiveAbility(unit, ability))) {
       throw new BattleRuleError('Não há aliados aptos para esta habilidade.');
@@ -469,8 +481,8 @@ export function previewActions(initial: BattleState, actions: readonly BattleAct
             target.deathWardAbilityId = ability.id;
             events.push({ kind: 'guard', message: `${target.name} recebeu Benção divina contra o próximo dano fatal.`, ...targetMetadata });
           } else if (effect.kind === 'guard') {
-            if (target.burnExpiresAt != null) {
-              events.push({ kind: 'guard', message: `A queimadura impede que ${target.name} receba Guarda.`, ...targetMetadata });
+            if (target.burnExpiresAt != null || target.shieldsBlockedExpiresAt != null) {
+              events.push({ kind: 'guard', message: `Um efeito ativo impede que ${target.name} receba Guarda.`, ...targetMetadata });
               continue;
             }
             const opposing = team.units.includes(target) ? enemy : team;
@@ -483,6 +495,11 @@ export function previewActions(initial: BattleState, actions: readonly BattleAct
           } else if (effect.kind === 'dispel-shields') {
             clearShields(target);
             events.push({ kind: 'guard', message: `Os escudos de ${target.name} foram removidos.`, ...targetMetadata });
+          } else if (effect.kind === 'shield-block') {
+            const targetTeam = team.units.includes(target) ? team : enemy;
+            target.shieldsBlockedExpiresAt = targetTeam.turns + 1 + effect.teamTurns;
+            target.shieldBlockAbilityId = ability.id;
+            events.push({ kind: 'guard', message: `${target.name} não poderá receber escudos durante ${effect.teamTurns} turnos da equipe.`, ...targetMetadata });
           } else if (effect.kind === 'ability-block') {
             const targetTeam = team.units.includes(target) ? team : enemy;
             target.abilitiesBlockedExpiresAt = targetTeam.turns + 1 + effect.teamTurns;
@@ -493,8 +510,8 @@ export function previewActions(initial: BattleState, actions: readonly BattleAct
             target.bleedAmount = effect.amount + damageBonus(actor, team.turns);
             events.push({ kind: 'damage', message: `${target.name} está sangrando: ${target.bleedAmount} de dano por ${effect.turns} turnos.`, ...targetMetadata });
           } else if (effect.kind === 'invulnerable') {
-            if (target.burnExpiresAt != null) {
-              events.push({ kind: 'guard', message: `A queimadura impede que ${target.name} receba Invulnerabilidade.`, ...targetMetadata });
+            if (target.burnExpiresAt != null || target.shieldsBlockedExpiresAt != null) {
+              events.push({ kind: 'guard', message: `Um efeito ativo impede que ${target.name} receba Invulnerabilidade.`, ...targetMetadata });
               continue;
             }
             const opposingTeam = state.teams[other(side)];

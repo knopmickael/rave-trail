@@ -42,6 +42,7 @@ it('valida cura vinculada ao escudo, remoção de escudos e bloqueio total com a
     { ...abilities.guard, effects: [{ kind: 'guard', reduction: 10, teamTurns: 3, healPerTurn: 10 }] },
     { ...abilities.guard, target: 'all-enemies', effects: [{ kind: 'dispel-shields' }] },
     { ...abilities.guard, target: 'enemy', effects: [{ kind: 'ability-block', teamTurns: 2 }] },
+    { ...abilities.guard, target: 'all-enemies', effects: [{ kind: 'shield-block', teamTurns: 2 }] },
   ];
   for (const ability of valid) expect(abilitySchema.safeParse(ability).success).toBe(true);
   for (const ability of valid.slice(1)) expect(abilitySchema.safeParse({ ...ability, target: 'all-allies' }).success).toBe(false);

@@ -13,6 +13,7 @@ export const effectSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('drain'), amount }).strict(), z.object({ kind: z.literal('revive'), hpRatio: z.number().min(0.01).max(1) }).strict(),
   z.object({ kind: z.literal('guard'), reduction: amount, teamTurns, healPerTurn: integer(0, 10000).optional() }).strict(),
   z.object({ kind: z.literal('dispel-shields') }).strict(),
+  z.object({ kind: z.literal('shield-block'), teamTurns }).strict(),
   z.object({ kind: z.literal('ability-block'), teamTurns }).strict(),
   z.object({ kind: z.literal('prevent-defeat') }).strict(),
   z.object({ kind: z.literal('restore-energy'), amount: integer(1, 100) }).strict(),
@@ -35,7 +36,7 @@ export const configSchema = z.object({ energyCost: abilityShape.energyCost, targ
     const allowed = effect.kind === 'restore-energy' || effect.kind === 'extra-turn' ? ['team']
       : effect.kind === 'revive' ? ['defeated-ally']
       : effect.kind === 'concentration' ? ['self']
-      : ['damage', 'drain', 'bleed', 'burn', 'death-curse', 'attack-block', 'ability-block', 'dispel-shields'].includes(effect.kind) ? ['enemy', 'all-enemies']
+      : ['damage', 'drain', 'bleed', 'burn', 'death-curse', 'attack-block', 'ability-block', 'dispel-shields', 'shield-block'].includes(effect.kind) ? ['enemy', 'all-enemies']
       : ['ally', 'self', 'all-allies'];
     if (!allowed.includes(ability.target)) ctx.addIssue({ code: 'custom', path: ['effects'], message: `${effect.kind}: alvo incompatível (${allowed.join(', ')}).` });
   }
