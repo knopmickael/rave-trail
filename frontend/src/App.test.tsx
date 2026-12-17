@@ -26,7 +26,7 @@ vi.mock('./asset-preloader', async (importOriginal) => ({
 
 vi.mock('./api', async (importOriginal) => {
   const original = await importOriginal<typeof import('./api')>();
-  return { ...original, api: { session: vi.fn(), authenticate: vi.fn(), logout: vi.fn(), updateProfile: vi.fn(), progress: vi.fn(), catalog: vi.fn(), characterUnlocks: vi.fn(), setTeamSlot: vi.fn(), campaigns: vi.fn(), campaignMap: vi.fn(), startBattle: vi.fn(), quickBattle: vi.fn(), startQuickBattle: vi.fn(), battle: vi.fn(), abandonBattle: vi.fn(), turn: vi.fn() } };
+  return { ...original, api: { session: vi.fn(), authenticate: vi.fn(), logout: vi.fn(), updateProfile: vi.fn(), updateAvatar: vi.fn(), progress: vi.fn(), catalog: vi.fn(), characterUnlocks: vi.fn(), setTeamSlot: vi.fn(), campaigns: vi.fn(), campaignMap: vi.fn(), startBattle: vi.fn(), quickBattle: vi.fn(), startQuickBattle: vi.fn(), battle: vi.fn(), abandonBattle: vi.fn(), turn: vi.fn() } };
 });
 // jsdom não implementa a abertura/fechamento do dialog nativo do navegador.
 beforeAll(() => {
@@ -57,6 +57,32 @@ beforeEach(() => {
     state: { ...createBattle(STARTER_UNIT_IDS.map((unitId) => units.find((unit) => unit.id === unitId)!), encounters[0].enemyUnitIds.map((unitId) => units.find((unit) => unit.id === unitId)!), Object.values(abilities)), status: 'abandoned' } }));
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+it('troca o rosto do perfil, preserva na edição do nome e restaura ao reabrir', async () => {
+  const account = { id: '1', email: 'avatar@example.com', name: 'Aventureiro' };
+  const unit = units.find((entry) => entry.id === 'road-raider-1-base')!;
+  const avatar = { id: unit.id, name: unit.name, portrait: unit.portrait };
+  vi.mocked(api.session).mockResolvedValue(account);
+  vi.mocked(api.characterUnlocks).mockResolvedValue(characterUnlockProgress(units, [unit.id], []));
+  vi.mocked(api.updateAvatar).mockResolvedValue({ ...account, avatar });
+  vi.mocked(api.updateProfile).mockResolvedValue({ ...account, name: 'Guardião', avatar });
+  const user = userEvent.setup();
+  const first = render(<App />);
+  await user.click(await screen.findByRole('button', { name: 'Abrir perfil de Aventureiro' }));
+  await user.click(await screen.findByRole('button', { name: `Usar foto de ${unit.name}` }));
+  const dialog = screen.getByRole('dialog', { name: 'Meu perfil' });
+  expect(within(dialog).getByRole('img', { name: 'Foto de perfil' }).querySelector('img')).toHaveAttribute('src', unit.portrait);
+  expect(within(screen.getByRole('button', { name: 'Abrir perfil de Aventureiro' })).getByRole('img', { name: 'Foto de perfil' }).querySelector('img')).toHaveAttribute('src', unit.portrait);
+  await user.clear(screen.getByLabelText('Nome'));
+  await user.type(screen.getByLabelText('Nome'), 'Guardião');
+  await user.click(screen.getByRole('button', { name: 'Salvar nome' }));
+  expect(within(screen.getByRole('button', { name: 'Abrir perfil de Guardião' })).getByRole('img', { name: 'Foto de perfil' }).querySelector('img')).toHaveAttribute('src', unit.portrait);
+  first.unmount();
+  vi.mocked(api.session).mockResolvedValue({ ...account, name: 'Guardião', avatar });
+  render(<App />);
+  const card = await screen.findByRole('button', { name: 'Abrir perfil de Guardião' });
+  expect(within(card).getByRole('img', { name: 'Foto de perfil' }).querySelector('img')).toHaveAttribute('src', unit.portrait);
+});
 
 it('abre diretamente o login sem botão de começar ou espera pelos assets', async () => {
   vi.mocked(preloadGameAssets).mockReturnValue(new Promise(() => {}));

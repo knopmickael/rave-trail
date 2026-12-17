@@ -188,6 +188,14 @@ function GameContent({ screen, setScreen, user, setUser, onBackgroundChange }: {
       error={startup.error} onRetry={startup.error ? startup.retry : undefined} />;
   }
 
+  async function saveAvatar(unitId: string) {
+    try { setUser(await api.updateAvatar(unitId)); }
+    catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) handleSessionExpired();
+      throw cause;
+    }
+  }
+
   if (screen === 'characters' && user) {
     return <CharacterList onBack={() => setScreen(charactersReturn)} onSessionExpired={handleSessionExpired}
       backLabel={charactersReturn === 'map' ? 'Voltar ao mapa' : charactersReturn === 'quick-battle' ? 'Voltar à Batalha rápida' : 'Voltar ao menu principal'} />;
@@ -234,7 +242,7 @@ function GameContent({ screen, setScreen, user, setUser, onBackgroundChange }: {
 
   if (screen === 'menu' && user) {
     return <MainMenu user={user} busy={busy} error={error} onLogout={logout}
-      onSaveName={saveName}
+      onSaveName={saveName} onSaveAvatar={saveAvatar} onSessionExpired={handleSessionExpired}
       audioVolume={audio.volume} audioMuted={audio.muted}
       onAudioVolumeChange={audio.setVolume} onAudioMutedChange={audio.setMuted}
       onOpenProfile={() => setError('')}

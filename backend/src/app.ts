@@ -118,7 +118,7 @@ export async function createApp({ repository, gameRepository, battleRepository, 
     if (previous) await repository.deleteSession(previous);
     await repository.createSession(credentials.id, { tokenHash: hashSessionToken(token), expiresAt });
     reply.setCookie(sessionCookie, token, { ...cookieOptions, maxAge: sessionSeconds, expires: expiresAt });
-    return { user: { id: credentials.id, email: credentials.email, name: credentials.name, sessionExpiresAt: expiresAt.toISOString() } };
+    return { user: { id: credentials.id, email: credentials.email, name: credentials.name, avatar: credentials.avatar ?? null, sessionExpiresAt: expiresAt.toISOString() } };
   });
 
   app.post('/api/auth/logout', async (request, reply) => {
@@ -151,9 +151,18 @@ export async function createApp({ repository, gameRepository, battleRepository, 
     const hash = tokenHash(request.cookies[sessionCookie]);
     const user = hash ? await repository.findSession(hash) : null;
     if (!user) return reply.code(401).send({ message: 'Entre na sua conta para continuar.' });
-    const parsed = z.object({ name: z.string().trim().min(1).max(40).regex(/^[^\p{Cc}]+$/u) }).strict().safeParse(request.body);
+    const parsed = z.object({
+      name: z.string().trim().min(1).max(40).regex(/^[^\p{Cc}]+$/u).optional(),
+      avatarUnitId: z.string().min(1).max(100).optional(),
+    }).strict().refine((data) => data.name !== undefined || data.avatarUnitId !== undefined).safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ message: 'Informe um nome de 1 a 40 caracteres, sem caracteres de controle.' });
-    return { user: { ...user, ...await repository.updateName(user.id, parsed.data.name) } };
+    if (parsed.data.avatarUnitId !== undefined) {
+      const unlocks = await gameRepository.getCharacterUnlocks(user.id);
+      if (!unlocks.characters.some((unit) => unit.id === parsed.data.avatarUnitId && unit.unlocked)) {
+        return reply.code(403).send({ message: 'Escolha um personagem já desbloqueado no Quadro de missões.' });
+      }
+    }
+    return { user: { ...user, ...await repository.updateProfile(user.id, parsed.data) } };
   });
 
   app.get('/api/catalog', async (request, reply) => {

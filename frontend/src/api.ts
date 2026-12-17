@@ -70,10 +70,10 @@ export const api = {
   },
   async logout() { await request<void>('/auth/logout', {}); clearGameData(); },
   async updateProfile(name: string): Promise<User> {
-    const current = generation;
-    const user = (await request<{ user: User }>('/profile', { name }, 'PATCH')).user;
-    if (current === generation) sessionCache.set('session', user);
-    return user;
+    return updateAccountProfile({ name });
+  },
+  async updateAvatar(unitId: string): Promise<User> {
+    return updateAccountProfile({ avatarUnitId: unitId });
   },
   async progress(): Promise<PlayerProgress> {
     return cached('progress', async () => (await request<{ progress: PlayerProgress }>('/progress')).progress);
@@ -123,6 +123,13 @@ export const api = {
     return team;
   },
 };
+
+async function updateAccountProfile(updates: { name?: string; avatarUnitId?: string }): Promise<User> {
+  const current = generation;
+  const user = (await request<{ user: User }>('/profile', updates, 'PATCH')).user;
+  if (current === generation) sessionCache.set('session', user);
+  return user;
+}
 
 /** Preload all accessible screens; locked maps are requested when they unlock. */
 export async function preloadGameData(client = api) {

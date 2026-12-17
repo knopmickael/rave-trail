@@ -70,6 +70,32 @@ beforeEach(() => {
 
 afterEach(() => { cleanup(); clearGameData(); vi.unstubAllGlobals(); });
 
+it('salva o rosto via PATCH e reutiliza a foto atualizada na sessão', async () => {
+  await api.session();
+  const avatar = { id: 'road-raider-1-base', name: 'Saqueador da estrada I', portrait: '/media/characters/raider.png' };
+  fetchMock.mockResolvedValueOnce(Response.json({ user: { ...account, avatar } }));
+  const saved = await api.updateAvatar(avatar.id);
+  const [, init] = fetchMock.mock.calls.at(-1)!;
+  expect(init?.method).toBe('PATCH');
+  expect(JSON.parse(String(init?.body))).toEqual({ avatarUnitId: 'road-raider-1-base' });
+  expect(saved.avatar).toEqual(avatar);
+  expect((await api.session())?.avatar).toEqual(avatar);
+  expect(count('/auth/me')).toBe(1);
+});
+
+it('não repovoa a sessão com uma troca de foto concluída depois de sair da conta', async () => {
+  let finish!: (response: Response) => void;
+  fetchMock.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  const previous = api.updateAvatar('road-raider-1-base');
+  clearGameData();
+  const next = { id: 'next', email: 'next@example.com', name: 'Próximo', avatar: null };
+  fetchMock.mockResolvedValueOnce(Response.json({ user: next }));
+  await api.session();
+  finish(Response.json({ user: { ...account, avatar: { id: 'road-raider-1-base', name: 'Saqueador', portrait: '/media/old.png' } } }));
+  await previous;
+  expect(await api.session()).toEqual(next);
+});
+
 it('reutiliza os dados no boot e na navegação, revalidando somente o cooldown de rápidas ao abrir a tela', async () => {
   const user = userEvent.setup();
   render(<App />);

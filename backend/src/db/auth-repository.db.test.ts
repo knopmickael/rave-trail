@@ -68,6 +68,37 @@ it('persiste o nome por conta e o recupera por credenciais e sessões de outras 
   expect((await restored.findCredentials(other.email))?.name).toBe('Aventureiro');
 });
 
+it('persiste o rosto na conta e oculta a foto de um personagem desabilitado ou excluído', async () => {
+  const input = session();
+  const user = await repository.register('avatar@example.com', 'hash', input);
+  const other = await repository.register('sem-avatar@example.com', 'hash', session());
+  expect(user.avatar).toBeNull();
+  await repository.updateProfile(user.id, { name: 'Guardião', avatarUnitId: 'road-raider-1-base' });
+  const restored = new PostgresAuthRepository(pool);
+  const saved = await restored.findSession(input.tokenHash);
+  expect(saved).toMatchObject({ name: 'Guardião', avatar: { id: 'road-raider-1-base' }, sessionExpiresAt: input.expiresAt.toISOString() });
+  expect((await restored.findCredentials(user.email))?.avatar).toEqual(saved!.avatar);
+  expect((await restored.findCredentials(other.email))?.avatar).toBeNull();
+  await restored.updateName(user.id, 'Outro nome');
+  expect((await restored.findSession(input.tokenHash))?.avatar).toEqual(saved!.avatar);
+  try {
+    await pool.query('UPDATE units SET enabled=false WHERE id=$1', ['road-raider-1-base']);
+    expect((await restored.findSession(input.tokenHash))?.avatar).toBeNull();
+  } finally {
+    await pool.query('UPDATE units SET enabled=true WHERE id=$1', ['road-raider-1-base']);
+  }
+  await pool.query(`INSERT INTO units (id, character_id, name, version, portrait_path, illustration_path, description, max_hp, unlock_condition)
+    SELECT 'avatar-test-deleted', character_id, name, version, portrait_path, illustration_path, description, max_hp, unlock_condition
+    FROM units WHERE id='road-raider-1-base'`);
+  try {
+    await restored.updateProfile(user.id, { avatarUnitId: 'avatar-test-deleted' });
+    await pool.query('DELETE FROM units WHERE id=$1', ['avatar-test-deleted']);
+    expect((await restored.findSession(input.tokenHash))?.avatar).toBeNull();
+  } finally {
+    await pool.query('DELETE FROM units WHERE id=$1', ['avatar-test-deleted']);
+  }
+});
+
 it('reverte toda a criação se a sessão não puder ser gravada', async () => {
   const input = session();
   await repository.register('primeiro@example.com', 'hash', input);

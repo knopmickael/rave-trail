@@ -19,4 +19,5 @@ export interface AuthRepository {
   deleteSession(tokenHash: string): Promise<void>;
   getProgress(userId: string): Promise<PlayerProgress | null>;
   updateName(userId: string, name: string): Promise<User>;
+  updateProfile(userId: string, updates: { name?: string; avatarUnitId?: string }): Promise<User>;
 }

@@ -6,12 +6,15 @@ import { readTeam } from './game-repository.js';
 import { synchronizeCharacterUnlocks } from './character-unlocks.js';
 import { readRosterDiscovery } from './roster-discovery.js';
 
+const avatarProjection = `CASE WHEN a.id IS NULL THEN NULL ELSE
+  jsonb_build_object('id', a.id, 'name', a.name, 'portrait', a.portrait_path) END AS avatar`;
+
 export class PostgresAuthRepository implements AuthRepository {
   constructor(private readonly pool: Pool) {}
 
   async register(email: string, passwordHash: string, session: SessionInput): Promise<User> {
     const client = await this.pool.connect();
-    const user = { id: randomUUID(), email, name: 'Aventureiro' };
+    const user: User = { id: randomUUID(), email, name: 'Aventureiro', avatar: null };
     try {
       await client.query('BEGIN');
       await client.query('INSERT INTO users (id, email, password_hash) VALUES ($1, $2, $3)', [user.id, email, passwordHash]);
@@ -36,7 +39,8 @@ export class PostgresAuthRepository implements AuthRepository {
   }
 
   async findCredentials(email: string): Promise<Credentials | null> {
-    const result = await this.pool.query<Credentials>('SELECT id, email, name, password_hash AS "passwordHash" FROM users WHERE email = $1', [email]);
+    const result = await this.pool.query<Credentials>(`SELECT u.id, u.email, u.name, u.password_hash AS "passwordHash", ${avatarProjection}
+      FROM users u LEFT JOIN units a ON a.id = u.avatar_unit_id AND a.enabled WHERE u.email = $1`, [email]);
     return result.rows[0] ?? null;
   }
 
@@ -47,9 +51,11 @@ export class PostgresAuthRepository implements AuthRepository {
 
   async findSession(tokenHash: string): Promise<User | null> {
     const result = await this.pool.query<User>(
-      `SELECT u.id, u.email, u.name,
+      `SELECT u.id, u.email, u.name, ${avatarProjection},
         to_char(s.expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "sessionExpiresAt"
-        FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1 AND s.expires_at > now()`, [tokenHash],
+        FROM sessions s JOIN users u ON u.id = s.user_id
+        LEFT JOIN units a ON a.id = u.avatar_unit_id AND a.enabled
+        WHERE s.token_hash = $1 AND s.expires_at > now()`, [tokenHash],
     );
     return result.rows[0] ?? null;
   }
@@ -59,7 +65,16 @@ export class PostgresAuthRepository implements AuthRepository {
   }
 
   async updateName(userId: string, name: string): Promise<User> {
-    const result = await this.pool.query<User>('UPDATE users SET name = $2 WHERE id = $1 RETURNING id, email, name', [userId, name]);
+    return this.updateProfile(userId, { name });
+  }
+
+  async updateProfile(userId: string, updates: { name?: string; avatarUnitId?: string }): Promise<User> {
+    const result = await this.pool.query<User>(`WITH updated AS (
+      UPDATE users SET name = COALESCE($2, name), avatar_unit_id = COALESCE($3, avatar_unit_id)
+      WHERE id = $1 RETURNING id, email, name, avatar_unit_id
+    ) SELECT u.id, u.email, u.name, ${avatarProjection}
+      FROM updated u LEFT JOIN units a ON a.id = u.avatar_unit_id AND a.enabled`,
+    [userId, updates.name ?? null, updates.avatarUnitId ?? null]);
     return result.rows[0];
   }
 

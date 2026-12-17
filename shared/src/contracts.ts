@@ -2,6 +2,7 @@ export interface User {
   id: string;
   email: string;
   name: string;
+  avatar?: { id: string; name: string; portrait: string } | null;
   sessionExpiresAt?: string;
 }
 

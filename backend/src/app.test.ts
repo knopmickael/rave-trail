@@ -19,7 +19,7 @@ class MemoryRepository implements AuthRepository, GameRepository {
   progresses = new Map<string, PlayerProgress>();
   async register(email: string, passwordHash: string, session: SessionInput): Promise<User> {
     if (this.users.has(email)) throw new EmailAlreadyUsedError();
-    const user = { id: randomUUID(), email, name: 'Aventureiro' };
+    const user: User = { id: randomUUID(), email, name: 'Aventureiro', avatar: null };
     this.users.set(email, { ...user, passwordHash });
     this.progresses.set(user.id, createInitialProgress());
     await this.createSession(user.id, session);
@@ -31,14 +31,21 @@ class MemoryRepository implements AuthRepository, GameRepository {
     const session = this.sessions.get(hash);
     if (!session || session.expiresAt <= new Date()) return null;
     const credentials = [...this.users.values()].find((user) => user.id === session.userId);
-    return credentials ? { id: credentials.id, email: credentials.email, name: credentials.name, sessionExpiresAt: session.expiresAt.toISOString() } : null;
+    return credentials ? { id: credentials.id, email: credentials.email, name: credentials.name, avatar: credentials.avatar, sessionExpiresAt: session.expiresAt.toISOString() } : null;
   }
   async deleteSession(hash: string) { this.sessions.delete(hash); }
   async getProgress(id: string) { return this.progresses.get(id) ?? null; }
   async updateName(id: string, name: string) {
+    return this.updateProfile(id, { name });
+  }
+  async updateProfile(id: string, updates: { name?: string; avatarUnitId?: string }) {
     const user = [...this.users.values()].find((entry) => entry.id === id)!;
-    user.name = name;
-    return { id: user.id, email: user.email, name };
+    if (updates.name !== undefined) user.name = updates.name;
+    if (updates.avatarUnitId !== undefined) {
+      const unit = units.find((entry) => entry.id === updates.avatarUnitId)!;
+      user.avatar = { id: unit.id, name: unit.name, portrait: unit.portrait };
+    }
+    return { id: user.id, email: user.email, name: user.name, avatar: user.avatar };
   }
   async getCatalog() { return { characters: Object.values(narrativeCharacters), units, abilities: Object.values(abilities) }; }
   async getCharacterUnlocks(userId: string) {
@@ -145,6 +152,53 @@ describe('autenticação HTTP', () => {
     }
     expect((await app.inject({ method: 'PATCH', url: '/api/profile', headers: { origin }, payload: { name: 'Nome' } })).statusCode).toBe(401);
     expect((await app.inject({ method: 'PATCH', url: '/api/profile', headers: { ...headers, origin: 'https://externo.example' }, payload: { name: 'Nome' } })).statusCode).toBe(403);
+  });
+
+  it('salva o rosto desbloqueado somente na conta autenticada e restaura no próximo login', async () => {
+    const first = await register();
+    const second = await register('avatar-outra@example.com');
+    repository.progresses.get(first.json().user.id)!.unlockedUnitIds.push('road-raider-1-base');
+    const headers = { origin, cookie: cookie(first) };
+    const update = await app.inject({ method: 'PATCH', url: `/api/profile?userId=${second.json().user.id}`, headers,
+      payload: { avatarUnitId: 'road-raider-1-base' } });
+    expect(update.statusCode).toBe(200);
+    expect(update.json().user.avatar).toMatchObject({ id: 'road-raider-1-base', portrait: expect.stringMatching(/^\/media\//) });
+    expect(update.json().user.name).toBe('Aventureiro');
+    expect(update.json().user.sessionExpiresAt).toBe(first.json().user.sessionExpiresAt);
+    expect(update.json().user).not.toHaveProperty('passwordHash');
+    const renamed = await app.inject({ method: 'PATCH', url: '/api/profile', headers, payload: { name: 'Guardião' } });
+    expect(renamed.json().user.avatar).toEqual(update.json().user.avatar);
+    expect((await app.inject({ url: '/api/auth/me', headers })).json().user).toEqual(renamed.json().user);
+    expect((await app.inject({ url: '/api/auth/me', headers: { cookie: cookie(second) } })).json().user.avatar).toBeNull();
+    const login = await app.inject({ method: 'POST', url: '/api/auth/login', headers: { origin },
+      payload: { email: 'jogador@example.com', password } });
+    expect(login.json().user).toMatchObject({ name: 'Guardião', avatar: update.json().user.avatar });
+  });
+
+  it('rejeita fotos bloqueadas, iniciais e entradas forjadas sem alterar o perfil', async () => {
+    const account = await register();
+    const headers = { origin, cookie: cookie(account) };
+    for (const avatarUnitId of ['road-raider-1-base', 'protagonist-main-base', 'nao-existe']) {
+      const result = await app.inject({ method: 'PATCH', url: '/api/profile', headers, payload: { name: 'Não salvar', avatarUnitId } });
+      expect(result.statusCode).toBe(403);
+    }
+    for (const payload of [{}, { avatarUnitId: '' }, { avatarUnitId: null }, { avatarUnitId: 1 },
+      { avatarUnitId: 'x'.repeat(101) }, { avatar: 'https://externo.example/rosto.png' }, { avatarUnitId: 'road-raider-1-base', userId: account.json().user.id }]) {
+      expect((await app.inject({ method: 'PATCH', url: '/api/profile', headers, payload })).statusCode).toBe(400);
+    }
+    const payload = { avatarUnitId: 'road-raider-1-base' };
+    expect((await app.inject({ method: 'PATCH', url: '/api/profile', headers: { origin }, payload })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'PATCH', url: '/api/profile', headers: { ...headers, origin: 'https://externo.example' }, payload })).statusCode).toBe(403);
+    expect((await app.inject({ url: '/api/auth/me', headers })).json().user).toMatchObject({ name: 'Aventureiro', avatar: null });
+  });
+
+  it('atualiza nome e foto juntos sem perder nenhum dos campos', async () => {
+    const account = await register();
+    repository.progresses.get(account.json().user.id)!.unlockedUnitIds.push('road-raider-1-base');
+    const result = await app.inject({ method: 'PATCH', url: '/api/profile', headers: { origin, cookie: cookie(account) },
+      payload: { name: ' Novo nome ', avatarUnitId: 'road-raider-1-base' } });
+    expect(result.statusCode).toBe(200);
+    expect(result.json().user).toMatchObject({ name: 'Novo nome', avatar: { id: 'road-raider-1-base' } });
   });
 
   it.each([
