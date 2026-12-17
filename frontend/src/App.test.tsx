@@ -58,14 +58,34 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-it('mostra erro de assets e retry somente depois de solicitar entrada com sessão salva', async () => {
+it('abre diretamente o login sem botão de começar ou espera pelos assets', async () => {
+  vi.mocked(preloadGameAssets).mockReturnValue(new Promise(() => {}));
+  render(<App />);
+  expect(await screen.findByRole('heading', { name: 'Continue sua jornada' })).toBeInTheDocument();
+  expect(screen.getByLabelText('E-mail')).toBeInTheDocument();
+  await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled());
+  expect(screen.queryByRole('button', { name: 'Começar jogo' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Voltar' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+});
+
+it('aguarda a verificação de sessão antes de permitir enviar o login e restaura a conta automaticamente', async () => {
+  let finish!: (session: Awaited<ReturnType<typeof api.session>>) => void;
+  vi.mocked(api.session).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  render(<App />);
+  expect(await screen.findByRole('button', { name: 'Entrar' })).toBeDisabled();
+  await act(async () => { finish({ id: '1', email: 'existente@example.com', name: 'Aventureiro' }); });
+  expect(await screen.findByRole('heading', { name: 'Menu principal' })).toBeInTheDocument();
+  expect(api.authenticate).not.toHaveBeenCalled();
+});
+
+it('mostra erro de assets e permite retry ao restaurar uma sessão salva', async () => {
   vi.mocked(api.session).mockResolvedValue({ id: '1', email: 'jogador@example.com', name: 'Aventureiro' });
   let finish!: () => void;
   vi.mocked(preloadGameAssets).mockRejectedValueOnce(new Error('Falha no download.'))
     .mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Falha no download.');
   expect(screen.queryByRole('button', { name: 'Começar jogo' })).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
@@ -82,10 +102,9 @@ it('aguarda os dados e as imagens descobertas da conta antes de liberar o menu',
   let finishImages!: () => void;
   vi.mocked(api.progress).mockReturnValue(new Promise((resolve) => { finishData = resolve; }));
   vi.mocked(waitForAssets).mockImplementation(() => new Promise<void>((resolve) => { finishImages = resolve; }));
-  const user = userEvent.setup();
   render(<App />);
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('progressbar');
   expect(screen.queryByRole('button', { name: 'Começar jogo' })).not.toBeInTheDocument();
   await act(async () => { finishData(createInitialProgress()); });
   expect(screen.queryByRole('heading', { name: 'Menu principal' })).not.toBeInTheDocument();
@@ -104,7 +123,7 @@ it('mostra retry se a verificação de sessão falhar, sem liberar a entrada pre
   expect(screen.queryByRole('button', { name: 'Começar jogo' })).not.toBeInTheDocument();
   vi.mocked(api.session).mockResolvedValue(null);
   await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
-  expect(await screen.findByRole('button', { name: 'Começar jogo' })).toBeEnabled();
+  await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled());
 });
 
 it('mostra carregamento após login e só abre o menu depois dos dados da nova conta', async () => {
@@ -116,7 +135,7 @@ it('mostra carregamento após login e só abre o menu depois dos dados da nova c
   const user = userEvent.setup();
   render(<App />);
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await vi.waitFor(() => expect(screen.getByLabelText('Senha')).toBeEnabled());
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   expect(screen.queryByText(/Um RPG de fantasia e estratégia por turnos/)).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Conheça o jogo e saiba como jogar' })).not.toBeInTheDocument();
@@ -135,7 +154,6 @@ it('abre Sobre / Como jogar dentro do game e volta ao mesmo jogador sem navegar 
   vi.mocked(api.session).mockResolvedValue({ id: '1', email: 'jogador@example.com', name: 'Aventureiro' });
   const user = userEvent.setup();
   const view = render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
   await screen.findByRole('heading', { name: 'Menu principal' });
   const background = view.container.querySelector('.sky-background');
   const location = window.location.href;
@@ -160,7 +178,7 @@ it('usa o mesmo fundo com entardecer salvo ao navegar pelos menus e limpa o tema
   vi.mocked(api.progress).mockResolvedValue(progress);
   const user = userEvent.setup();
   const view = render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
   const background = view.container.querySelector('.sky-background');
   await vi.waitFor(() => expect(background).toHaveClass('sky-background--sunset'));
   await user.click(screen.getByRole('button', { name: 'Lista de personagens' }));
@@ -169,7 +187,7 @@ it('usa o mesmo fundo com entardecer salvo ao navegar pelos menus e limpa o tema
   await user.click(screen.getByRole('button', { name: 'Voltar ao menu principal' }));
   await user.click(screen.getByRole('button', { name: 'Abrir perfil de Aventureiro' }));
   await user.click(within(screen.getByRole('dialog', { name: 'Meu perfil' })).getByRole('button', { name: 'Desconectar' }));
-  expect(await screen.findByRole('button', { name: 'Começar jogo' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Continue sua jornada' })).toBeInTheDocument();
   expect(background).not.toHaveClass('sky-background--sunset');
 });
 
@@ -180,7 +198,7 @@ it('atualiza o fundo ao retornar da vitória final, sem aplicar entardecer após
   vi.mocked(api.progress).mockResolvedValue(progress);
   const user = userEvent.setup();
   const view = render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
   const background = view.container.querySelector('.sky-background');
   expect(background).not.toBeNull();
   expect(background).not.toHaveClass('sky-background--sunset');
@@ -196,12 +214,12 @@ it('ignora progresso atrasado da conta anterior após logout e novo login', asyn
   vi.mocked(api.progress).mockResolvedValueOnce(createInitialProgress()).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
   const user = userEvent.setup();
   const view = render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
   await user.click(screen.getByRole('button', { name: 'Abrir perfil de Aventureiro' }));
   await user.click(within(screen.getByRole('dialog', { name: 'Meu perfil' })).getByRole('button', { name: 'Desconectar' }));
   vi.mocked(api.progress).mockResolvedValue(createInitialProgress());
   vi.mocked(api.authenticate).mockResolvedValue({ id: '2', email: 'novo@example.com', name: 'Novo jogador' });
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByLabelText('Senha');
   await user.type(screen.getByLabelText('E-mail'), 'novo@example.com');
   await user.type(screen.getByLabelText('Senha'), 'senha de teste');
   await user.click(screen.getByRole('button', { name: 'Entrar' }));
@@ -216,7 +234,6 @@ it('pede login quando a nova tentativa recebe 401 após uma falha transitória n
   vi.mocked(api.progress).mockRejectedValue(new ApiError('Sem conexão.', 0));
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Sem conexão.');
   vi.mocked(api.progress).mockRejectedValue(new ApiError('Sessão expirada.', 401));
   await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
@@ -232,7 +249,7 @@ it('abre as missões e acessa um personagem liberado pelo menu sem exibir notifi
     Array.from({ length: 5 }, () => ({ mode: 'quick' as const, playerUnitIds: [...STARTER_UNIT_IDS], enemyUnitIds: ['road-raider-1-base'] }))));
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
   await user.click(screen.getByRole('button', { name: 'Quadro de missões' }));
   expect(screen.getByRole('heading', { name: 'Quadro de missões' })).toBeInTheDocument();
   const card = await screen.findByRole('region', { name: 'Saqueador da estrada I' });
@@ -254,7 +271,7 @@ it('permite cadastrar e sair sem armazenar credenciais no navegador', async () =
   const user = userEvent.setup();
   vi.mocked(api.authenticate).mockResolvedValue({ id: '1', email: 'jogador@example.com', name: 'Aventureiro' });
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await vi.waitFor(() => expect(screen.getByLabelText('Senha')).toBeEnabled());
   await user.click(screen.getByRole('button', { name: 'Ainda não tem conta? Criar conta' }));
   await user.type(screen.getByLabelText('E-mail'), 'jogador@example.com');
   await user.type(screen.getByLabelText('Senha'), 'uma senha longa');
@@ -265,14 +282,13 @@ it('permite cadastrar e sair sem armazenar credenciais no navegador', async () =
   await user.click(screen.getByRole('button', { name: 'Abrir perfil de Aventureiro' }));
   await user.click(within(screen.getByRole('dialog', { name: 'Meu perfil' })).getByRole('button', { name: 'Desconectar' }));
   expect(api.logout).toHaveBeenCalled();
-  expect(await screen.findByRole('button', { name: 'Começar jogo' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Continue sua jornada' })).toBeInTheDocument();
 });
 
 it('restaura uma sessão existente sem pedir a senha novamente', async () => {
   vi.mocked(api.session).mockResolvedValue({ id: '1', email: 'existente@example.com', name: 'Aventureiro' });
-  const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
   expect(within(screen.getByRole('button', { name: 'Abrir perfil de Aventureiro' })).getByText('existente@example.com')).toBeInTheDocument();
   expect(screen.queryByLabelText('Senha')).not.toBeInTheDocument();
 });
@@ -281,7 +297,7 @@ it('exibe erros de autenticação e preserva o formulário para tentar novamente
   vi.mocked(api.authenticate).mockRejectedValue(new Error('E-mail ou senha incorretos.'));
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await vi.waitFor(() => expect(screen.getByLabelText('Senha')).toBeEnabled());
   await user.type(screen.getByLabelText('E-mail'), 'jogador@example.com');
   await user.type(screen.getByLabelText('Senha'), 'senha errada');
   await user.click(screen.getByRole('button', { name: 'Entrar' }));
@@ -294,7 +310,7 @@ it('abre a lista pelo menu e retorna pelo botão de seta', async () => {
   const user = userEvent.setup();
   render(<App />);
   expect(screen.queryByRole('button', { name: 'Preferências' })).not.toBeInTheDocument();
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
   expect(screen.getByRole('button', { name: 'Preferências' })).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Lista de personagens' }));
   expect(screen.queryByRole('button', { name: 'Preferências' })).not.toBeInTheDocument();
@@ -309,15 +325,15 @@ it('retorna ao login quando o servidor informa sessão expirada no preload de pr
   vi.mocked(api.session).mockResolvedValue({ id: '1', email: 'jogador@example.com', name: 'Aventureiro' });
   vi.mocked(api.progress).mockRejectedValue(new ApiError('Sessão expirada.', 401));
   render(<App />);
-  expect(await screen.findByLabelText('Senha')).toBeInTheDocument();
-  expect(screen.getByRole('alert')).toHaveTextContent('Sua sessão expirou');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Sua sessão expirou');
+  expect(screen.getByLabelText('Senha')).toBeInTheDocument();
 });
 
 it('exibe o logo e nomes dos itens sem textos auxiliares e abre o perfil pelo cartão', async () => {
   vi.mocked(api.session).mockResolvedValue({ id: '1', email: 'jogador@example.com', name: 'Aventureiro' });
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
   expect(screen.getByRole('img', { name: 'Rave Trail' })).toBeInTheDocument();
   const menu = screen.getByRole('navigation', { name: 'Opções do menu principal' });
   expect(within(menu).getAllByRole('button').map((button) => button.textContent)).toEqual([
@@ -345,14 +361,14 @@ it('mantém o perfil aberto e permite tentar novamente se a desconexão falhar',
   vi.mocked(api.logout).mockRejectedValueOnce(new Error('Não foi possível conectar ao servidor.'));
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
   await user.click(screen.getByRole('button', { name: 'Abrir perfil de Aventureiro' }));
   await user.click(screen.getByRole('button', { name: 'Desconectar' }));
   const dialog = screen.getByRole('dialog', { name: 'Meu perfil' });
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('Não foi possível conectar ao servidor.');
   expect(within(dialog).getByRole('button', { name: 'Desconectar' })).toBeEnabled();
   await user.click(within(dialog).getByRole('button', { name: 'Desconectar' }));
-  expect(await screen.findByRole('button', { name: 'Começar jogo' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Continue sua jornada' })).toBeInTheDocument();
 });
 
 it('salva o nome no perfil, atualiza o cartão e restaura o nome persistido ao reabrir o jogo', async () => {
@@ -361,7 +377,7 @@ it('salva o nome no perfil, atualiza o cartão e restaura o nome persistido ao r
   vi.mocked(api.updateProfile).mockResolvedValue({ ...account, name: 'Guardião de Berdal' });
   const user = userEvent.setup();
   const first = render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
   await user.click(screen.getByRole('button', { name: 'Abrir perfil de Aventureiro' }));
   const name = screen.getByLabelText('Nome');
   await user.clear(name);
@@ -373,7 +389,7 @@ it('salva o nome no perfil, atualiza o cartão e restaura o nome persistido ao r
   first.unmount();
   vi.mocked(api.session).mockResolvedValue({ ...account, name: 'Guardião de Berdal' });
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
   expect(screen.getByRole('button', { name: 'Abrir perfil de Guardião de Berdal' })).toBeInTheDocument();
 });
 
@@ -382,7 +398,7 @@ it('preserva o nome anterior se salvar falhar e pede login se a sessão expirar 
   vi.mocked(api.updateProfile).mockRejectedValueOnce(new Error('Falha ao salvar.')).mockRejectedValueOnce(new ApiError('Sessão expirada.', 401));
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
   await user.click(screen.getByRole('button', { name: 'Abrir perfil de Aventureiro' }));
   await user.clear(screen.getByLabelText('Nome'));
   await user.type(screen.getByLabelText('Nome'), 'Novo nome');
@@ -401,7 +417,6 @@ it('encerra a sessão no horário absoluto recebido do servidor mesmo com o menu
     sessionExpiresAt: new Date(now + 3_600_000).toISOString() });
   render(<App />);
   await act(async () => {});
-  fireEvent.click(screen.getByRole('button', { name: 'Começar jogo' }));
   expect(screen.getByRole('heading', { name: 'Menu principal' })).toBeInTheDocument();
   await act(async () => { vi.advanceTimersByTime(3_599_999); });
   expect(screen.queryByLabelText('Senha')).not.toBeInTheDocument();
@@ -414,7 +429,7 @@ it('abre a seleção de campanha pelo menu e retorna pela seta', async () => {
   vi.mocked(api.session).mockResolvedValue({ id: '1', email: 'jogador@example.com', name: 'Aventureiro' });
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
   await user.click(screen.getByRole('button', { name: 'Campanha' }));
   expect(screen.getByRole('heading', { name: 'Selecionar campanha' })).toBeInTheDocument();
   expect(await screen.findByRole('button', { name: 'Capítulo 1: Pondo o pé na estrada' })).toBeEnabled();
@@ -426,8 +441,8 @@ it('solicita novo login se a sessão expirar no preload das campanhas', async ()
   vi.mocked(api.session).mockResolvedValue({ id: '1', email: 'jogador@example.com', name: 'Aventureiro' });
   vi.mocked(api.campaigns).mockRejectedValueOnce(new ApiError('Sessão expirada.', 401));
   render(<App />);
-  expect(await screen.findByLabelText('Senha')).toBeInTheDocument();
-  expect(screen.getByRole('alert')).toHaveTextContent('Sua sessão expirou');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Sua sessão expirou');
+  expect(screen.getByLabelText('Senha')).toBeInTheDocument();
 });
 
 it('navega do capítulo 1 ao mapa, abre o encontro e inicia uma batalha funcional', async () => {
@@ -436,7 +451,7 @@ it('navega do capítulo 1 ao mapa, abre o encontro e inicia uma batalha funciona
   vi.mocked(api.progress).mockResolvedValue(progress);
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
   await user.click(screen.getByRole('button', { name: 'Campanha' }));
   await user.click(await screen.findByRole('button', { name: 'Capítulo 1: Pondo o pé na estrada' }));
   expect(await screen.findByRole('region', { name: 'Minha equipe' })).toBeInTheDocument();
@@ -456,7 +471,7 @@ it('abre as configurações pelo menu e controla volume e silêncio do áudio', 
   vi.mocked(api.session).mockResolvedValue({ id: '1', email: 'jogador@example.com', name: 'Aventureiro' });
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
   const settingsButton = screen.getByRole('button', { name: 'Configurações' });
   expect(settingsButton).toBeEnabled();
   await user.click(settingsButton);
@@ -483,7 +498,7 @@ it('abre Batalha rápida pelo menu, entra no combate e retorna à página corret
   vi.mocked(api.progress).mockResolvedValue(progress);
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
   await user.click(screen.getByRole('button', { name: 'Batalha rápida' }));
   expect(screen.getByRole('heading', { name: 'Batalha rápida' })).toBeInTheDocument();
   expect(await screen.findByRole('region', { name: 'Minha equipe' })).toBeInTheDocument();
@@ -508,7 +523,7 @@ it('abre a Lista de personagens pelo bloco Minha equipe e retorna ao mapa ou à 
   vi.mocked(api.progress).mockResolvedValue(progress);
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
   await user.click(screen.getByRole('button', { name: 'Campanha' }));
   await user.click(await screen.findByRole('button', { name: 'Capítulo 1: Pondo o pé na estrada' }));
   const mapTeam = await screen.findByRole('region', { name: 'Minha equipe' });
@@ -531,7 +546,7 @@ it('detecta inglês no navegador e troca o idioma do formulário e do erro sem p
   vi.mocked(api.authenticate).mockRejectedValue(new ApiError('E-mail ou senha incorretos.', 401));
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Start game' }));
+  await vi.waitFor(() => expect(screen.getByLabelText('Password')).toBeEnabled());
   await user.type(screen.getByLabelText('Email'), 'player@example.com');
   await user.type(screen.getByLabelText('Password'), 'incorrect password');
   await user.click(screen.getByRole('button', { name: 'Sign in' }));
@@ -550,7 +565,7 @@ it('troca para inglês nas configurações e localiza personagens, missões e ca
   vi.mocked(api.setTeamSlot).mockResolvedValue(['protagonist-main-base', null, null]);
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
   await user.click(screen.getByRole('button', { name: 'Configurações' }));
   await user.click(screen.getByRole('button', { name: 'English' }));
   expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument();

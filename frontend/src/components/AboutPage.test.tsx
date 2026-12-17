@@ -7,7 +7,7 @@ import { hydrateRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AboutApp } from './AboutPage';
 import { LanguageProvider, LANGUAGE_STORAGE_KEY } from '../i18n/LanguageProvider';
-import { TitleScreen } from './TitleScreen';
+import { AuthScreen } from './AuthScreen';
 
 beforeEach(() => {
   localStorage.clear();
@@ -47,8 +47,8 @@ it('permite trocar o idioma no Sobre e reaproveita essa escolha ao voltar ao jog
   expect(screen.getByRole('heading', { name: 'Discover Rave Trail' })).toBeInTheDocument();
   expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en');
   about.unmount();
-  render(<LanguageProvider><TitleScreen /></LanguageProvider>);
-  expect(screen.getByRole('button', { name: 'Start game' })).toBeInTheDocument();
+  render(<LanguageProvider><AuthScreen /></LanguageProvider>);
+  expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
 });
 
 it('segue o idioma do navegador quando a escolha é automática', async () => {

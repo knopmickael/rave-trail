@@ -25,7 +25,7 @@ export const aboutMessages = {
   'Enfrente equipes sorteadas, complete objetivos e avance no desbloqueio de personagens.': 'Face randomly selected teams, complete objectives, and work toward unlocking characters.',
   'Como jogar Rave Trail': 'How to play Rave Trail',
   'Acesse a página inicial do Rave Trail pelo navegador de um computador.': 'Open the Rave Trail home page in a computer browser.',
-  'Selecione Começar jogo e crie sua conta com e-mail e senha, ou entre em uma conta existente.': 'Select Start game and create an account with your email and password, or sign in to an existing account.',
+  'Crie sua conta com e-mail e senha, ou entre em uma conta existente.': 'Create an account with your email and password, or sign in to an existing account.',
   'Abra a Lista de personagens e monte sua equipe com os personagens disponíveis.': 'Open the Character roster and build your team from the available characters.',
   'Escolha Campanha para avançar pela história ou Batalha rápida para enfrentar uma equipe sorteada.': 'Choose Campaign to progress through the story, or Quick battle to face a randomly selected team.',
   'Durante o combate, escolha as habilidades e os alvos, confira o combo do turno e encerre o turno para executar sua estratégia.': 'During combat, choose abilities and targets, review your turn combo, and end the turn to execute your strategy.',

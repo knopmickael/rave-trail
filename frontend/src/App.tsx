@@ -2,7 +2,6 @@ import { lazy, Suspense, useCallback, useEffect, useState, type Dispatch, type F
 import type { PlayerProgress, User } from '@game/contracts';
 import { api, ApiError, clearGameData, gameDataCache } from './api';
 import { useStartupLoading } from './useStartupLoading';
-import { assets } from './assets';
 import { CharacterList } from './features/characters/CharacterList';
 import { MainMenu } from './features/menu/MainMenu';
 import { CampaignSelection } from './features/campaigns/CampaignSelection';
@@ -18,12 +17,12 @@ import { FINAL_ENCOUNTER_ID, isFinalEncounter } from '@game/content/campaign-rul
 import { SkyBackground } from './components/SkyBackground';
 import { DesktopAccess } from './components/DesktopAccess';
 import { TitleScreen } from './components/TitleScreen';
+import { AuthScreen } from './components/AuthScreen';
 import { GameHelp } from './components/GameHelp';
 import { version } from '../../package.json';
 import { LanguageProvider, useI18n } from './i18n/LanguageProvider';
 import { AnalyticsConsent } from './analytics/AnalyticsConsent';
 import { useAnalyticsScreen } from './analytics/useAnalyticsScreen';
-import { LanguageSelector } from './i18n/LanguageSelector';
 import { multiplayerStorageKey } from './features/multiplayer/client';
 
 const battleScreenImport = () => import('./features/battle/BattleScreen');
@@ -41,11 +40,11 @@ function AppVersion() {
   return <span className="app-version" aria-label={t('Versão do aplicativo {version}', { version })}>v{version}</span>;
 }
 
-type GameScreen = 'title' | 'auth' | 'menu' | 'characters' | 'store' | 'campaigns' | 'map' | 'quick-battle' | 'unlocks' | 'battle' | 'multiplayer' | 'help';
+type GameScreen = 'auth' | 'menu' | 'characters' | 'store' | 'campaigns' | 'map' | 'quick-battle' | 'unlocks' | 'battle' | 'multiplayer' | 'help';
 type MenuBackgroundState = { userId: string; sunset: boolean };
 
 function GameApp() {
-  const [screen, setScreen] = useState<GameScreen>('title');
+  const [screen, setScreen] = useState<GameScreen>('auth');
   const [user, setUser] = useState<User | null>(null);
   const [background, setBackground] = useState<MenuBackgroundState | null>(null);
   const userId = user?.id;
@@ -58,7 +57,6 @@ function GameContent({ screen, setScreen, user, setUser, onBackgroundChange }: {
   user: User | null; setUser: Dispatch<SetStateAction<User | null>>;
   onBackgroundChange: (background: MenuBackgroundState) => void;
 }) {
-  const { t, text } = useI18n();
   useAnalyticsScreen(screen);
   const [campaignId, setCampaignId] = useState('path-1');
   const [charactersReturn, setCharactersReturn] = useState<'menu' | 'map' | 'quick-battle' | 'multiplayer'>('menu');
@@ -136,11 +134,15 @@ function GameContent({ screen, setScreen, user, setUser, onBackgroundChange }: {
     let active = true;
     setChecking(true);
     setSessionError('');
-    api.session().then((session) => { if (active) setUser(session); })
+    api.session().then((session) => {
+      if (!active) return;
+      setUser(session);
+      setScreen(session ? 'menu' : 'auth');
+    })
       .catch((cause: Error) => { if (active) setSessionError(cause.message); })
       .finally(() => { if (active) setChecking(false); });
     return () => { active = false; };
-  }, [sessionAttempt, setUser]);
+  }, [sessionAttempt, setUser, setScreen]);
 
   useEffect(() => {
     if (!user || !startup.ready) return;
@@ -149,9 +151,10 @@ function GameContent({ screen, setScreen, user, setUser, onBackgroundChange }: {
 
   async function authenticate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || checking) return;
     setBusy(true);
     setError('');
+    setSessionError('');
     try {
       setUser(await api.authenticate(mode, email, password));
       setPassword('');
@@ -169,7 +172,9 @@ function GameContent({ screen, setScreen, user, setUser, onBackgroundChange }: {
     try {
       await api.logout();
       setUser(null);
-      setScreen('title');
+      setMode('login');
+      setPassword('');
+      setScreen('auth');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível sair.');
     } finally {
@@ -177,13 +182,9 @@ function GameContent({ screen, setScreen, user, setUser, onBackgroundChange }: {
     }
   }
 
-  if (screen === 'title') return <TitleScreen checking={checking} error={sessionError || error}
-    onRetry={sessionError ? () => { setSessionError(''); setChecking(true); setSessionAttempt((value) => value + 1); } : undefined}
-    onStart={() => { setError(''); setScreen(user ? 'menu' : 'auth'); }} />;
-
-  // Preload silently on the title/login screens. Show one uninterrupted wait after authentication.
+  // Preload silently on login. Show one uninterrupted wait after authentication.
   if (user && !startup.ready) {
-    return <TitleScreen loading progress={startup.progress} phase={startup.phase}
+    return <TitleScreen progress={startup.progress} phase={startup.phase}
       error={startup.error} onRetry={startup.error ? startup.retry : undefined} />;
   }
 
@@ -246,37 +247,8 @@ function GameContent({ screen, setScreen, user, setUser, onBackgroundChange }: {
       onOpenCharacters={() => { setError(''); setCharactersReturn('menu'); setScreen('characters'); }} />;
   }
 
-  return (
-    <main className="title-screen with-panel">
-      <div className="entry-language"><LanguageSelector /></div>
-      <img className="game-logo" src={assets.logo} alt="Rave Trail" />
-      {screen === 'auth' && (
-        <section className="panel" aria-labelledby="auth-title">
-          <h1 id="auth-title">{t(mode === 'login' ? 'Continue sua jornada' : 'Comece sua jornada')}</h1>
-          <p>{t(mode === 'login' ? 'Entre na sua conta Rave Trail.' : 'Crie sua conta com e-mail e senha.')}</p>
-          <form onSubmit={authenticate} aria-busy={busy}>
-            <fieldset disabled={busy}>
-              <label htmlFor="email">{t('E-mail')}</label>
-              <input id="email" name="email" type="email" autoComplete="email" maxLength={254}
-                required value={email} onChange={(event) => setEmail(event.target.value)} />
-              <label htmlFor="password">{t('Senha')}</label>
-              <input id="password" name="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                minLength={mode === 'register' ? 10 : 1} maxLength={128} required value={password}
-                aria-describedby={mode === 'register' ? 'password-help' : undefined}
-                onChange={(event) => setPassword(event.target.value)} />
-              {mode === 'register' && <small id="password-help">{t('Use de 10 a 128 caracteres.')}</small>}
-              <button type="submit" className="fantasy-button compact">{t(busy ? 'Aguarde…' : mode === 'login' ? 'Entrar' : 'Criar conta')}</button>
-            </fieldset>
-          </form>
-          <button className="text-button" disabled={busy} onClick={() => {
-            setMode(mode === 'login' ? 'register' : 'login');
-            setPassword('');
-            setError('');
-          }}>{t(mode === 'login' ? 'Ainda não tem conta? Criar conta' : 'Já tem conta? Entrar')}</button>
-          <button className="text-button" disabled={busy} onClick={() => { setError(''); setScreen('title'); }}>{t('Voltar')}</button>
-        </section>
-      )}
-      {error && <p className="feedback" role="alert">{text(error)}</p>}
-    </main>
-  );
+  return <AuthScreen mode={mode} email={email} password={password} busy={busy} checking={checking}
+    error={sessionError || error} onSubmit={authenticate} onEmailChange={setEmail} onPasswordChange={setPassword}
+    onModeChange={() => { setMode(mode === 'login' ? 'register' : 'login'); setPassword(''); setError(''); }}
+    onRetry={sessionError ? () => { setSessionError(''); setChecking(true); setSessionAttempt((value) => value + 1); } : undefined} />;
 }

@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import type { HtmlTagDescriptor, Plugin } from 'vite';
-import { TitleScreen } from './src/components/TitleScreen';
+import { AuthScreen } from './src/components/AuthScreen';
 import { site } from './src/seo';
 import { AboutApp, ABOUT_TITLE } from './src/components/AboutPage';
 
@@ -57,7 +57,7 @@ export function seo(): Plugin {
         return {
           html: html.replace('<title>Rave Trail</title>', `<title>${title}</title>`)
             .replace('<!--about-html-->', about ? renderToString(createElement(AboutApp)) : '')
-            .replace('<!--app-html-->', about ? '' : renderToStaticMarkup(createElement(TitleScreen, { checking: true }))),
+            .replace('<!--app-html-->', about ? '' : renderToStaticMarkup(createElement(AuthScreen, { checking: true }))),
           tags,
         };
       },

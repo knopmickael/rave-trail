@@ -17,10 +17,13 @@ beforeAll(async () => {
       ? [[asset.fileName, new JSDOM(String(asset.source)).window.document] as const] : [])));
 }, 30_000);
 
-it('publica a entrada simplificada no HTML inicial sem descrição nem link de apresentação', () => {
+it('publica o formulário de login direto no HTML inicial, sem botão de começar', () => {
   const document = pages.get('index.html')!;
   expect(document.querySelectorAll('h1')).toHaveLength(1);
-  expect(document.querySelector('h1')?.textContent).toBe('Rave Trail');
+  expect(document.querySelector('h1')?.textContent).toBe('Continue sua jornada');
+  expect(document.querySelector('#root form input[type="email"]')).not.toBeNull();
+  expect(document.querySelector('#root form input[type="password"]')).not.toBeNull();
+  expect(document.querySelector('#root')?.textContent).not.toContain('Começar jogo');
   expect(document.querySelector('#root')?.textContent).not.toContain('RPG de fantasia e estratégia por turnos');
   expect(document.querySelector('#root a[href="/sobre/"]')).toBeNull();
   expect(document.querySelector('#root img[alt="Rave Trail"]')).not.toBeNull();

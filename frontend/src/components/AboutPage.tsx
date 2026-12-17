@@ -51,7 +51,7 @@ export function AboutContent({ onReturn }: { onReturn?: () => void }) {
         <h2 id="como-jogar">{t('Como jogar Rave Trail')}</h2>
         <ol className="steps">
           {!onReturn && <><li><a href="/">{t('Acesse a página inicial do Rave Trail pelo navegador de um computador.')}</a></li>
-          <li>{t('Selecione Começar jogo e crie sua conta com e-mail e senha, ou entre em uma conta existente.')}</li></>}
+          <li>{t('Crie sua conta com e-mail e senha, ou entre em uma conta existente.')}</li></>}
           <li>{t('Abra a Lista de personagens e monte sua equipe com os personagens disponíveis.')}</li>
           <li>{t('Escolha Campanha para avançar pela história ou Batalha rápida para enfrentar uma equipe sorteada.')}</li>
           <li>{t('Durante o combate, escolha as habilidades e os alvos, confira o combo do turno e encerre o turno para executar sua estratégia.')}</li>
