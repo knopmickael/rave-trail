@@ -120,31 +120,33 @@ function clearShields(unit: Fighter) {
   unit.invulnerableExpiresAfterEnemyTurn = null;
 }
 
-function clearEffects(unit: Fighter) {
-  clearGuard(unit);
+function clearDebuffs(unit: Fighter) {
   unit.bleedTurns = 0;
   unit.bleedAmount = 0;
-  unit.invulnerableExpiresAt = null;
-  unit.invulnerableExpiresAfterEnemyTurn = null;
   unit.attackBlockedExpiresAt = null;
   unit.attackBlockAbilityId = null;
   unit.abilitiesBlockedExpiresAt = null;
   unit.abilityBlockAbilityId = null;
   unit.shieldsBlockedExpiresAt = null;
   unit.shieldBlockAbilityId = null;
+  unit.burnExpiresAt = null;
+  unit.burnAbilityId = null;
+  unit.concentrationExpiresAt = null;
+  unit.concentrationAbilityId = null;
+  unit.curses = [];
+}
+
+function clearEffects(unit: Fighter) {
+  clearShields(unit);
+  clearDebuffs(unit);
   unit.deathWardAbilityId = null;
   unit.damageBoostAmount = 0;
   unit.damageBoostStartsAt = null;
   unit.damageBoostExpiresAt = null;
-  unit.burnExpiresAt = null;
-  unit.burnAbilityId = null;
   unit.reflectionExpiresAt = null;
   unit.reflectionPercent = null;
   unit.reflectionAbilityId = null;
   unit.reflectionExpiresAfterEnemyTurn = null;
-  unit.concentrationExpiresAt = null;
-  unit.concentrationAbilityId = null;
-  unit.curses = [];
 }
 
 function markDefeated(unit: Fighter) {
@@ -389,34 +391,34 @@ export function previewActions(initial: BattleState, actions: readonly BattleAct
     if (!actor || actor.hp <= 0 || !actor.abilityIds.includes(action.abilityId) || !ability) throw new BattleRuleError('Personagem ou habilidade inválidos.');
     if (acted.has(actor.id)) throw new BattleRuleError('Cada personagem pode usar somente uma habilidade por turno.');
     acted.add(actor.id);
-    if (actor.abilitiesBlockedExpiresAt != null || actor.concentrationExpiresAt != null) {
-      throw new BattleRuleError(`${actor.name} está impedido de usar habilidades neste turno.`);
-    }
-    if (actor.attackBlockedExpiresAt != null && isAttackAbility(ability)) {
-      throw new BattleRuleError(`${actor.name} está impedido de atacar neste turno.`);
-    }
     if (ability.target === 'enemy' || ability.target === 'ally') {
       const targets = initial.teams[ability.target === 'enemy' ? other(side) : side].units;
       if (!targets.some((unit) => unit.id === action.targetId && unit.hp > 0)) throw new BattleRuleError('Escolha um alvo vivo e válido.');
-      const target = targets.find((unit) => unit.id === action.targetId)!;
-      if (!canReceiveAbility(target, ability)) throw new BattleRuleError(target.burnExpiresAt != null
-        ? 'A queimadura impede que este alvo receba curas ou fortalecimentos.' : 'Este alvo está impedido de receber novos escudos.');
     } else if (ability.target === 'defeated-ally') {
       if (!initial.teams[side].units.some((unit) => unit.id === action.targetId && unit.hp === 0)) throw new BattleRuleError('Escolha um aliado derrotado e válido.');
     } else if (ability.target === 'self') {
       if (action.targetId !== undefined && action.targetId !== actor.id) throw new BattleRuleError('Esta habilidade protege somente o próprio usuário.');
-      if (!canReceiveAbility(actor, ability)) throw new BattleRuleError(actor.burnExpiresAt != null
-        ? 'A queimadura impede que este alvo receba curas ou fortalecimentos.' : 'Este alvo está impedido de receber novos escudos.');
     } else if (action.targetId !== undefined) throw new BattleRuleError('Esta habilidade não exige um alvo individual.');
-    if (ability.target === 'all-allies' && !initial.teams[side].units.some((unit) => unit.hp > 0 && canReceiveAbility(unit, ability))) {
-      throw new BattleRuleError('Não há aliados aptos para esta habilidade.');
-    }
   }
   for (const [actionIndex, action] of actions.entries()) {
     if (state.status !== 'active') break;
     const actor = team.units.find((unit) => unit.id === action.actorId)!;
     const ability = state.abilities[action.abilityId];
     if (actor.hp <= 0) continue;
+    // A limpeza de debuffs anterior no combo já vale para esta ação.
+    if (actor.abilitiesBlockedExpiresAt != null || actor.concentrationExpiresAt != null) {
+      throw new BattleRuleError(`${actor.name} está impedido de usar habilidades neste turno.`);
+    }
+    if (actor.attackBlockedExpiresAt != null && isAttackAbility(ability)) {
+      throw new BattleRuleError(`${actor.name} está impedido de atacar neste turno.`);
+    }
+    const recipient = ability.target === 'self' ? actor : ability.target === 'ally'
+      ? team.units.find((unit) => unit.id === action.targetId) : undefined;
+    if (recipient && !canReceiveAbility(recipient, ability)) throw new BattleRuleError(recipient.burnExpiresAt != null
+      ? 'A queimadura impede que este alvo receba curas ou fortalecimentos.' : 'Este alvo está impedido de receber novos escudos.');
+    if (ability.target === 'all-allies' && !team.units.some((unit) => unit.hp > 0 && canReceiveAbility(unit, ability))) {
+      throw new BattleRuleError('Não há aliados aptos para esta habilidade.');
+    }
     if (team.energy < ability.energyCost) throw new BattleRuleError(`Energia insuficiente para ${ability.name}. Ajuste a ordem do combo.`);
     team.energy -= ability.energyCost;
     const actionId = `${side}:${state.turn}:${actionIndex}`;
@@ -454,10 +456,11 @@ export function previewActions(initial: BattleState, actions: readonly BattleAct
           if (target.hp <= 0) continue;
           if (effect.kind === 'damage' || effect.kind === 'drain') {
             let appliedDamage = 0;
-            if (target.invulnerableExpiresAt != null) {
+            const ignoreShields = effect.kind === 'drain' && effect.ignoreShields === true;
+            if (!ignoreShields && target.invulnerableExpiresAt != null) {
               events.push({ kind: 'guard', message: `${target.name} está invulnerável e não recebe dano.`, ...targetMetadata });
             } else {
-              const reduction = target.guardExpiresAt === null ? 0 : guardReduction(state, target);
+              const reduction = ignoreShields || target.guardExpiresAt === null ? 0 : guardReduction(state, target);
               appliedDamage = takeDamage(target, Math.max(0, effect.amount + damageBonus(actor, team.turns) - reduction), events, targetMetadata);
               events.push({ kind: 'damage', message: `${target.name} recebe ${appliedDamage} de dano.`, ...targetMetadata });
               if (effect.kind === 'damage' && appliedDamage > 0 && (effect.energyDrain ?? 0) > 0) {
@@ -490,6 +493,9 @@ export function previewActions(initial: BattleState, actions: readonly BattleAct
           } else if (effect.kind === 'dispel-shields') {
             clearShields(target);
             events.push({ kind: 'guard', message: `Os escudos de ${target.name} foram removidos.`, ...targetMetadata });
+          } else if (effect.kind === 'cleanse-debuffs') {
+            clearDebuffs(target);
+            events.push({ kind: 'guard', message: `Todos os debuffs de ${target.name} foram removidos.`, ...targetMetadata });
           } else if (effect.kind === 'shield-block') {
             const targetTeam = team.units.includes(target) ? team : enemy;
             target.shieldsBlockedExpiresAt = targetTeam.turns + 1 + effect.teamTurns;

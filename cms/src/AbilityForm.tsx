@@ -23,6 +23,8 @@ export function AbilityForm({ value: a, onChange, catalog }: {
         }} /><button type="button" className="text-button danger" disabled={a.effects.length === 1} onClick={() => { if (window.confirm(`Remover o efeito ${index + 1}?`)) update({ effects: a.effects.filter((_, i) => i !== index) }); }}>Remover efeito</button></div>
         <div className="form-grid">{Object.entries(effectSpecs[effect.kind].fields).map(([field, config]) => <NumberField key={field} label={config.label} min={config.min} max={config.max} step={config.step ?? 1}
           value={(effect as unknown as Record<string, number>)[field] ?? 0} onChange={(number) => update({ effects: a.effects.map((e, i) => i === index ? { ...e, [field]: number } : e) })} />)}</div>
+        {effect.kind === 'drain' && <Select label="Ignorar escudos e reduções de dano" value={effect.ignoreShields ? 'yes' : 'no'} options={[{ id: 'no', name: 'Não' }, { id: 'yes', name: 'Sim' }]}
+          onChange={(value) => update({ effects: a.effects.map((e, i) => i === index ? { ...effect, ignoreShields: value === 'yes' } : e) })} />}
       </fieldset>)}
       <button type="button" className="secondary" disabled={a.effects.length >= 12} onClick={() => update({ effects: [...a.effects, { kind: 'damage', amount: 20 }] })}>+ Combinar outro efeito</button>
     </section>

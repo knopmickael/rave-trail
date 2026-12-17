@@ -73,7 +73,7 @@ describe('catálogo compartilhado', () => {
     expect(abilities['internal-strength']).toMatchObject({ energyCost: 30, target: 'ally',
       icon: '/media/abilities/internal-strength.png', effects: [{ kind: 'damage-boost', amount: 10, teamTurns: 2 }] });
     expect(abilities['soul-drain']).toMatchObject({ energyCost: 35,
-      description: 'Causa 25 de dano a um inimigo e recupera do usuário a mesma quantidade de HP aplicada como dano, sem ultrapassar o HP máximo.' });
+      description: 'Causa 25 de dano a um inimigo, ignorando escudos e reduções de dano, e recupera do usuário a mesma quantidade de HP aplicada como dano, sem ultrapassar o HP máximo.' });
     expect(abilities['soul-drain-plus']).toMatchObject({ target: 'all-enemies', energyCost: 60,
       description: 'Causa 30 de dano a todos os inimigos vivos e recupera do usuário a mesma quantidade de HP aplicada como dano, sem ultrapassar o HP máximo.',
       effects: [{ kind: 'drain', amount: 30 }] });

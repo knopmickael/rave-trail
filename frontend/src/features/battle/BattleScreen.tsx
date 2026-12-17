@@ -57,6 +57,7 @@ export function BattleScreen({ initialBattle, title, onBack, onSessionExpired, m
     try { preview = previewActions(state, queue); }
     catch (cause) { queueError = cause instanceof Error ? cause.message : 'Fila inválida.'; }
   }
+  const availableAllies = preview?.state.teams.player.units ?? state.teams.player.units;
   const energy = Math.max(0, (preview?.state.teams.player.energy ?? state.teams.player.energy) - (targetAbility?.energyCost ?? 0));
   const serverCombo = battle.combo?.side === state.activeSide ? battle.combo.actions : [];
   const enemyTurn = active && state.activeSide === 'enemy';
@@ -275,7 +276,8 @@ export function BattleScreen({ initialBattle, title, onBack, onSessionExpired, m
   function validTarget(unit: Fighter, side: 'player' | 'enemy') {
     if (!targetAbility || !playerTurn) return false;
     if (side === 'enemy') return targetAbility.target === 'enemy' && unit.hp > 0;
-    return targetAbility.target === 'defeated-ally' ? unit.hp === 0 : targetAbility.target === 'ally' && unit.hp > 0 && canReceiveAbility(unit, targetAbility);
+    const recipient = availableAllies.find((ally) => ally.id === unit.id) ?? unit;
+    return targetAbility.target === 'defeated-ally' ? unit.hp === 0 : targetAbility.target === 'ally' && unit.hp > 0 && canReceiveAbility(recipient, targetAbility);
   }
 
   function actionTargets(action: BattleAction): Fighter[] {
@@ -386,13 +388,14 @@ export function BattleScreen({ initialBattle, title, onBack, onSessionExpired, m
                 const ability = state.abilities[id];
                 if (!ability) return null;
                 const selected = chosen?.abilityId === id;
+                const availableUnit = player ? availableAllies.find((ally) => ally.id === unit.id) ?? unit : unit;
                 const noTarget = ability.target === 'defeated-ally'
                   ? !state.teams.player.units.some((entry) => entry.hp === 0)
                   : ability.target === 'enemy' ? !state.teams.enemy.units.some((entry) => entry.hp > 0)
-                  : ability.target === 'self' ? !canReceiveAbility(unit, ability)
-                  : ability.target === 'ally' || ability.target === 'all-allies' ? !state.teams.player.units.some((entry) => entry.hp > 0 && canReceiveAbility(entry, ability)) : false;
-                const attackBlocked = unit.attackBlockedExpiresAt != null && ability.effects.some((effect) => ['damage', 'drain', 'bleed', 'death-curse'].includes(effect.kind));
-                const disabled = !player || busy || !playerTurn || unit.hp <= 0 || unit.abilitiesBlockedExpiresAt != null || unit.concentrationExpiresAt != null || attackBlocked
+                  : ability.target === 'self' ? !canReceiveAbility(availableUnit, ability)
+                  : ability.target === 'ally' || ability.target === 'all-allies' ? !availableAllies.some((entry) => entry.hp > 0 && canReceiveAbility(entry, ability)) : false;
+                const attackBlocked = availableUnit.attackBlockedExpiresAt != null && ability.effects.some((effect) => ['damage', 'drain', 'bleed', 'death-curse'].includes(effect.kind));
+                const disabled = !player || busy || !playerTurn || unit.hp <= 0 || availableUnit.abilitiesBlockedExpiresAt != null || availableUnit.concentrationExpiresAt != null || attackBlocked
                   || (!!chosen && !selected) || (!!pending && pending.actorId !== unit.id)
                   || (!selected && (ability.energyCost > energy || noTarget));
                 return <AbilityTooltip key={id} ability={ability} resetKey={tooltipReset} focusable={disabled}>

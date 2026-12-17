@@ -247,6 +247,28 @@ it('desativa todas as habilidades sob Uivo do lobo e mantém o turno e os aliado
   expect(screen.getByRole('img', { name: 'Efeito ativo: habilidades bloqueadas' })).toHaveAttribute('src', '/media/abilities/wolfs-howl.png');
 });
 
+it('permite limpar um aliado congelado e queimado, depois atacar no mesmo combo', async () => {
+  const record = initial(); record.state.teams.player.energy = 100;
+  record.state.teams.player.units[1].abilityIds = ['deep-concentration'];
+  Object.assign(record.state.teams.player.units[0], { abilitiesBlockedExpiresAt: 4, abilityBlockAbilityId: 'dragons-roar',
+    burnExpiresAt: 4, burnAbilityId: 'wolfs-howl' });
+  const user = userEvent.setup();
+  render(<BattleScreen initialBattle={record} title="Batalha" {...handlers()} />);
+  expect(skill('Golpe simples')).toBeDisabled();
+  await user.click(skill('Concentração profunda', 'Doko de Berdal'));
+  await user.click(screen.getByRole('button', { name: 'Alvo: Ravi de Berdal' }));
+  expect(energy()).toHaveAttribute('aria-valuenow', '75');
+  expect(skill('Golpe simples')).toBeEnabled();
+  await user.click(skill('Golpe simples'));
+  await user.click(screen.getByRole('button', { name: 'Alvo: Saqueador da estrada I' }));
+  expect(energy()).toHaveAttribute('aria-valuenow', '60');
+  await user.click(endTurn());
+  expect(api.turn).toHaveBeenCalledWith(record.id, 0, expect.any(String), [
+    { actorId: 'player-1', abilityId: 'deep-concentration', targetId: 'player-0' },
+    { actorId: 'player-0', abilityId: 'simple-strike', targetId: 'enemy-0' },
+  ]);
+});
+
 it('mostra queimadura, reflexão e concentração com os ícones de origem e bloqueia quem concentra', () => {
   const record = initial(); record.state.teams.player.energy = 100;
   Object.assign(record.state.teams.player.units[0], { concentrationExpiresAt: 4, concentrationAbilityId: 'deep-concentration' });

@@ -1,10 +1,11 @@
 export type AbilityEffect =
   | { readonly kind: 'damage'; readonly amount: number; readonly energyDrain?: number }
   | { readonly kind: 'heal'; readonly amount: number }
-  | { readonly kind: 'drain'; readonly amount: number }
+  | { readonly kind: 'drain'; readonly amount: number; readonly ignoreShields?: boolean }
   | { readonly kind: 'revive'; readonly hpRatio: number }
   | { readonly kind: 'guard'; readonly reduction: number; readonly teamTurns: number; readonly healPerTurn?: number }
   | { readonly kind: 'dispel-shields' }
+  | { readonly kind: 'cleanse-debuffs' }
   | { readonly kind: 'shield-block'; readonly teamTurns: number }
   | { readonly kind: 'ability-block'; readonly teamTurns: number }
   | { readonly kind: 'prevent-defeat' }
@@ -81,7 +82,7 @@ export const abilities = {
   },
   'soul-drain': {
     id: 'soul-drain', name: 'Drenar alma', energyCost: 35, target: 'enemy', icon: '/media/abilities/soul-drain.jpg',
-    description: 'Causa 25 de dano a um inimigo e recupera do usuário a mesma quantidade de HP aplicada como dano, sem ultrapassar o HP máximo.', effects: [{ kind: 'drain', amount: 25 }],
+    description: 'Causa 25 de dano a um inimigo, ignorando escudos e reduções de dano, e recupera do usuário a mesma quantidade de HP aplicada como dano, sem ultrapassar o HP máximo.', effects: [{ kind: 'drain', amount: 25, ignoreShields: true }],
   },
   'soul-drain-plus': {
     id: 'soul-drain-plus', name: 'Drenar existência', energyCost: 60, target: 'all-enemies', icon: '/media/abilities/soul-drain-plus.jpg',
@@ -144,13 +145,13 @@ export const abilities = {
   },
   'damage-reflection': {
     id: 'damage-reflection', name: 'Repelir dano', energyCost: 30, target: 'ally', icon: '/media/abilities/damage-reflection.png',
-    description: 'Protege um aliado nos próximos 2 turnos da equipe inimiga: devolve ao agressor 50% do dano direto efetivamente recebido, ignorando Guarda, Proteção coletiva, Proteção divina e Invulnerabilidade do agressor, sem reduzir o dano sofrido. Não reflete sangramento ou outros danos por turno.',
-    effects: [{ kind: 'damage-reflection', percent: 50, teamTurns: 2 }],
+    description: 'Protege um aliado nos próximos 5 turnos da equipe inimiga: devolve ao agressor 50% do dano direto efetivamente recebido, ignorando Guarda, Proteção coletiva, Proteção divina e Invulnerabilidade do agressor, sem reduzir o dano sofrido. Não reflete sangramento ou outros danos por turno.',
+    effects: [{ kind: 'damage-reflection', percent: 50, teamTurns: 5 }],
   },
   'deep-concentration': {
-    id: 'deep-concentration', name: 'Concentração profunda', energyCost: 45, target: 'self', icon: '/media/abilities/deep-concentration.png',
-    description: 'O usuário fica sem poder usar habilidades nos próximos 2 turnos de sua equipe. Ao voltar a agir, se estiver vivo, completa a energia da equipe até 100.',
-    effects: [{ kind: 'concentration', teamTurns: 2 }],
+    id: 'deep-concentration', name: 'Concentração profunda', energyCost: 25, target: 'ally', icon: '/media/abilities/deep-concentration.png',
+    description: 'Remove todos os debuffs de um aliado ou de si mesmo, incluindo sangramento, queimadura, congelamento, bloqueios e maldições.',
+    effects: [{ kind: 'cleanse-debuffs' }],
   },
   'dragons-roar': {
     id: 'dragons-roar', name: 'Rugido do dragão', energyCost: 35, target: 'enemy', icon: '/media/abilities/dragons-roar.png',

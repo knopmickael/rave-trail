@@ -33,8 +33,8 @@ it('publica o novo balanceamento e as cinco habilidades com seus contratos e ass
   expect(abilities['quick-slash']).toMatchObject({ energyCost: 35, effects: [{ kind: 'damage', amount: 25 }, { kind: 'bleed', amount: 5, turns: 3 }] });
   expect(abilities['wolfs-howl']).toMatchObject({ effects: [{ kind: 'damage', amount: 25 }, { kind: 'burn', teamTurns: 3 }] });
   expect(abilities['fury-scream']).toMatchObject({ energyCost: 60, effects: [{ kind: 'damage', amount: 45 }] });
-  expect(abilities['damage-reflection']).toMatchObject({ energyCost: 30, target: 'ally', effects: [{ kind: 'damage-reflection', percent: 50, teamTurns: 2 }], icon: '/media/abilities/damage-reflection.png' });
-  expect(abilities['deep-concentration']).toMatchObject({ energyCost: 45, target: 'self', effects: [{ kind: 'concentration', teamTurns: 2 }] });
+  expect(abilities['damage-reflection']).toMatchObject({ energyCost: 30, target: 'ally', effects: [{ kind: 'damage-reflection', percent: 50, teamTurns: 5 }], icon: '/media/abilities/damage-reflection.png' });
+  expect(abilities['deep-concentration']).toMatchObject({ energyCost: 25, target: 'ally', effects: [{ kind: 'cleanse-debuffs' }] });
   expect(abilities['dragons-roar']).toMatchObject({ energyCost: 35, target: 'enemy', effects: [{ kind: 'damage', amount: 25 }, { kind: 'ability-block', teamTurns: 1 }] });
   expect(abilities['seismic-explosion']).toMatchObject({ energyCost: 50, target: 'all-enemies', effects: [{ kind: 'damage', amount: 35 }] });
   expect(abilities['frozen-throne']).toMatchObject({ energyCost: 45, target: 'all-enemies', effects: [{ kind: 'attack-block', teamTurns: 2 }], icon: '/media/abilities/frozen-throne.png' });

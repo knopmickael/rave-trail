@@ -62,7 +62,7 @@ it('não acumula bônus e renovar não remove o bônus ativo; aplica o aumento a
   expect(previewActions(state, [action(2, 'secondary-special')]).state.teams.enemy.units.map((unit) => unit.hp)).toEqual([70, 40, 40]);
 });
 
-it('aumenta o dano e a cura da drenagem na mesma quantidade e respeita invulnerabilidade', () => {
+it('aumenta o dano e a cura de Drenar alma na mesma quantidade, mesmo contra invulnerabilidade', () => {
   const initial = battle();
   initial.teams.player.units[1].abilityIds = ['soul-drain'];
   initial.teams.player.units[1].hp = 30;
@@ -73,8 +73,8 @@ it('aumenta o dano e a cura da drenagem na mesma quantidade e respeita invulnera
   expect(outcome.teams.player.units[1].hp).toBe(65);
   state.teams.enemy.units[0].invulnerableExpiresAt = 99;
   state.teams.player.units[1].hp = 30;
-  expect(previewActions(state, [action(1, 'soul-drain', 'enemy-0')]).state.teams.enemy.units[0].hp).toBe(100);
-  expect(previewActions(state, [action(1, 'soul-drain', 'enemy-0')]).state.teams.player.units[1].hp).toBe(30);
+  expect(previewActions(state, [action(1, 'soul-drain', 'enemy-0')]).state.teams.enemy.units[0].hp).toBe(65);
+  expect(previewActions(state, [action(1, 'soul-drain', 'enemy-0')]).state.teams.player.units[1].hp).toBe(65);
 });
 
 it('preserva o dano ampliado do sangramento criado pelo golpe e não altera sangramentos já aplicados', () => {

@@ -4,6 +4,7 @@ Implementação dos requisitos de `todo-list.md`. Publique o motor, frontend e a
 migration `055_burn_reflection_and_concentration.sql` juntos.
 O rebalanceamento da migration **058** ajusta Repelir dano, Golpe simples II e Retaliação.
 A migration **059** amplia Repelir dano para dois turnos inimigos; o motor passa a ignorar escudos do agressor no dano devolvido.
+A migration **060** amplia essa duração para cinco turnos inimigos, transforma Concentração profunda em remoção de debuffs por 25 de energia e permite que Drenar alma ignore escudos e reduções de dano.
 
 ## Catálogo
 
@@ -12,8 +13,9 @@ A migration **059** amplia Repelir dano para dois turnos inimigos; o motor passa
 | Corte rápido | 35 | 25 de dano imediato e sangramento de 5 nos três próximos turnos da equipe alvo. |
 | Uivo do lobo | 35 | 25 de dano e queimadura por três turnos da equipe alvo; não bloqueia mais suas ações. |
 | Fúria devastadora | 60 | 45 de dano em cada inimigo vivo. |
-| Repelir dano | 30 | Um aliado devolve 50% do dano direto recebido nos próximos dois turnos inimigos; o dano devolvido ignora escudos do agressor. |
-| Concentração profunda | 45 | Usuário passa os próximos dois turnos de sua equipe sem agir; depois completa a energia da equipe até 100. |
+| Repelir dano | 30 | Um aliado devolve 50% do dano direto recebido nos próximos cinco turnos inimigos; o dano devolvido ignora escudos do agressor. |
+| Concentração profunda | 25 | Remove todos os debuffs de um aliado ou de si mesmo, incluindo sangramento, queimadura, congelamento, bloqueios e maldições. |
+| Drenar alma | 35 | Causa 25 de dano ignorando escudos e reduções de dano; recupera o HP realmente retirado do alvo, até o HP máximo do usuário. |
 | Rugido do dragão | 35 | 25 de dano e bloqueio de todas as habilidades no próximo turno da equipe alvo. |
 | Explosão sísmica | 50 | 35 de dano em cada inimigo vivo. |
 | Trono de gelo | 45 | Bloqueia ataques de todos os inimigos nos próximos dois turnos da equipe deles. |
@@ -39,19 +41,25 @@ O arquivo correto de Trono de gelo é `frozen-throne.png`.
   reflete. Pode acontecer mesmo em um golpe fatal no aliado. Se matar o agressor,
   interrompe os golpes restantes da habilidade, e o dreno não o ressuscita.
   Reaplicar substitui o percentual/prazo; Retaliação não remove esse efeito.
-  Repelir dano dura os próximos dois turnos inimigos (próximo + seguinte), inclusive
-  extras, e expira ao encerrar o segundo. Turnos do time protegido não consomem a duração.
+  Repelir dano dura os próximos cinco turnos inimigos, inclusive
+  extras, e expira ao encerrar o quinto. Turnos do time protegido não consomem a duração.
 - **Bloqueio de escudos:** Retaliação combina `dispel-shields` e `shield-block`.
   Bloqueia Guarda (incluindo Proteção coletiva/divina) e Invulnerabilidade por dois
   turnos da equipe alvo, inclusive extras. Expira antes do terceiro turno dessa
   equipe. Escudos coletivos pulam os alvos bloqueados; cura, bônus de ataque,
   Benção divina e reflexão continuam permitidos.
-- **Concentração:** somente no próprio usuário. A ação de aplicação é seguida por
-  dois turnos futuros bloqueados; no início do turno seguinte, se ainda estiver
-  vivo, o usuário completa a energia compartilhada até 100. Aliados continuam
-  agindo normalmente. Morte ou ressurreição cancela a recompensa pendente. A
-  conclusão acontece antes dos ticks de sangramento do novo turno: quem estava
-  vivo ao concluir recebe a recompensa mesmo se o sangramento o derrotar em seguida.
+- **Concentração profunda:** usa `cleanse-debuffs` em um aliado vivo ou no usuário.
+  Remove sangramento, queimadura, bloqueios de ataques/habilidades/escudos,
+  concentração antiga e maldições, preservando escudos, cura vinculada, bônus de
+  ataque, Benção divina e reflexão. Funciona em alvos queimados. Um aliado
+  desbloqueado pode agir depois da limpeza no mesmo combo; quem está impedido de
+  usar habilidades continua precisando de outro aliado para removê-lo. Não
+  recupera energia nem aplica novos bloqueios. O efeito antigo `concentration`
+  continua disponível para autoria e snapshots de batalhas anteriores.
+- **Drenar alma:** `drain.ignoreShields=true` ignora Guarda, proteções coletivas e
+  Invulnerabilidade sem remover esses efeitos. Continua respeitando Benção divina,
+  reflexão e queimadura do usuário (que bloqueia a cura). Drenar existência e
+  outros drenos sem essa opção continuam respeitando as defesas do alvo.
 - **Congelamento:** usa o contrato existente `ability-block`, com o ícone da
   habilidade que o aplicou. **Trono de gelo** usa `attack-block`: bloqueia dano,
   dreno e sangramento, mas mantém disponíveis habilidades de suporte.
@@ -60,10 +68,11 @@ O arquivo correto de Trono de gelo é `frozen-throne.png`.
 
 ## CMS e persistência
 
-O formulário manual oferece `burn`, `damage-reflection` e `concentration`, com
+O formulário manual oferece `burn`, `damage-reflection`, `concentration` e `cleanse-debuffs`, com
 validação de alvo, percentual inteiro de 1–100 e duração de 1–20 turnos. O combate
 mostra seus ícones e desabilita as ações do personagem em concentração. Nomes,
-descrições e mensagens de interface possuem traduções para inglês.
+descrições e mensagens de interface possuem traduções para inglês. Drenos oferecem
+a opção booleana `ignoreShields`, editável no formulário manual.
 
 A migration atualiza os campos solicitados das três habilidades existentes,
 preservando nomes, imagens e efeitos adicionais de autoria. As cinco novas são

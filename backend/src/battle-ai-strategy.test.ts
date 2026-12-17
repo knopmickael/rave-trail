@@ -21,11 +21,12 @@ it('foca o atacante capaz de vencer a partida em vez de gastar um turno eliminan
 
 it('antecipa a concentração e sua recompensa quando esperar energia normalmente perderia a corrida de dano', () => {
   let state = executeTurn(createBattle([units[0]], [units[3]], Object.values(abilities)), []).state;
+  state.abilities.meditation = { ...abilities['deep-concentration'], id: 'meditation', energyCost: 45, target: 'self', effects: [{ kind: 'concentration', teamTurns: 2 }] };
   state.abilities.finisher = { ...abilities.execution, id: 'finisher', name: 'Finalização', energyCost: 95, effects: [{ kind: 'damage', amount: 100 }] };
   state.teams.enemy.units[0].hp = 110; state.teams.enemy.units[0].maxHp = 110;
-  state.teams.enemy.units[0].abilityIds = ['finisher', 'deep-concentration']; state.teams.enemy.energy = 45;
+  state.teams.enemy.units[0].abilityIds = ['finisher', 'meditation']; state.teams.enemy.energy = 45;
   state.teams.player.units[0].abilityIds = ['main-special']; state.teams.player.energy = 100;
-  expect(planEnemyTurn(state)).toEqual([{ actorId: 'enemy-0', abilityId: 'deep-concentration' }]);
+  expect(planEnemyTurn(state)).toEqual([{ actorId: 'enemy-0', abilityId: 'meditation' }]);
   for (let turn = 0; turn < 16 && state.status === 'active'; turn++) {
     state = executeTurn(state, state.activeSide === 'enemy' ? planEnemyTurn(state)
       : [{ actorId: 'player-0', abilityId: 'main-special', targetId: 'enemy-0' }]).state;

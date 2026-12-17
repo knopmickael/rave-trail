@@ -36,6 +36,7 @@ export const effectSpecs: Record<AbilityEffect['kind'], { label: string; fields:
   revive: { label: 'Ressurreição', fields: { hpRatio: { label: 'Fração de HP (0–1)', min: 0.01, max: 1, step: 0.01, initial: 0.5 } } },
   guard: { label: 'Defesa / guarda', fields: { reduction: { label: 'Redução por golpe', min: 1, max: 10000, initial: 10 }, teamTurns: { label: 'Turnos da equipe inimiga', min: 1, max: 20, initial: 2 }, healPerTurn: { label: 'Cura ao fim do turno inimigo (0 = sem cura)', min: 0, max: 10000, initial: 0 } } },
   'dispel-shields': { label: 'Remover escudos (inclui cura vinculada e invulnerabilidade)', fields: {} },
+  'cleanse-debuffs': { label: 'Remover todos os debuffs (sangramento, queimadura, bloqueios e maldições)', fields: {} },
   'shield-block': { label: 'Impedir novos escudos (Guarda e Invulnerabilidade)', fields: { teamTurns: { label: 'Turnos da equipe alvo', min: 1, max: 20, initial: 2 } } },
   'ability-block': { label: 'Bloquear todas as habilidades', fields: { teamTurns: { label: 'Turnos da equipe alvo', min: 1, max: 20, initial: 2 } } },
   'prevent-defeat': { label: 'Sobreviver ao próximo dano fatal com 1 HP', fields: {} },

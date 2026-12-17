@@ -100,7 +100,7 @@ describe('motor determinístico de combate', () => {
   it.each([
     ['rival-b-base', 'soul-drain', 25, 35],
     ['rival-b-final-mode', 'soul-drain-plus', 30, 60],
-  ] as const)('%s drena vida, debita energia, respeita Guarda e limita a cura', (unitId, abilityId, amount, cost) => {
+  ] as const)('%s drena vida, debita energia, aplica sua regra de defesa e limita a cura', (unitId, abilityId, amount, cost) => {
     const initial = state([unitId]); initial.teams.player.energy = cost - 1;
     expect(() => previewActions(initial, [action(0, abilityId, abilityId === 'soul-drain-plus' ? undefined : 'enemy-0')])).toThrow(/Energia insuficiente/);
     initial.teams.player.energy = 100;
@@ -117,8 +117,8 @@ describe('motor determinístico de combate', () => {
     initial.teams.enemy.units[0].guardReduction = 15;
     initial.teams.player.units[0].hp = 40;
     const guarded = previewActions(initial, [drain(abilityId === 'soul-drain-plus' ? undefined : 'enemy-0')]).state;
-    expect(guarded.teams.enemy.units[0].hp).toBe(115 - amount);
-    expect(guarded.teams.player.units[0].hp).toBe(25 + amount);
+    expect(guarded.teams.enemy.units[0].hp).toBe(abilityId === 'soul-drain' ? 75 : 85);
+    expect(guarded.teams.player.units[0].hp).toBe(abilityId === 'soul-drain' ? 65 : 55);
     initial.teams.enemy.units[0].hp = 1;
     initial.teams.player.units[0].hp = 95;
     expect(previewActions(initial, [drain(abilityId === 'soul-drain-plus' ? undefined : 'enemy-0')]).state.teams.player.units[0].hp).toBe(96);

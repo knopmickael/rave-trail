@@ -55,7 +55,7 @@ it('aceita queimadura, reflexão e concentração com seus alvos e limites reais
   }
   expect(abilitySchema.safeParse({ ...abilities['wolfs-howl'], target: 'ally' }).success).toBe(false);
   expect(abilitySchema.safeParse({ ...abilities['deep-concentration'], target: 'team' }).success).toBe(false);
-  expect(abilitySchema.safeParse({ ...abilities['deep-concentration'], target: 'ally' }).success).toBe(false);
+  expect(abilitySchema.safeParse({ ...abilities['deep-concentration'], target: 'enemy' }).success).toBe(false);
   expect(abilitySchema.safeParse({ ...abilities['damage-reflection'], effects: [{ kind: 'damage-reflection', percent: 101, teamTurns: 1 }] }).success).toBe(false);
   expect(abilitySchema.safeParse({ ...abilities['damage-reflection'], effects: [{ kind: 'damage-reflection', percent: 30, teamTurns: 0 }] }).success).toBe(false);
 });

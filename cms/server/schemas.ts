@@ -10,9 +10,10 @@ const amount = integer(1, 10000);
 const teamTurns = integer(1, 20);
 export const effectSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('damage'), amount, energyDrain: integer(0, 100).optional() }).strict(), z.object({ kind: z.literal('heal'), amount }).strict(),
-  z.object({ kind: z.literal('drain'), amount }).strict(), z.object({ kind: z.literal('revive'), hpRatio: z.number().min(0.01).max(1) }).strict(),
+  z.object({ kind: z.literal('drain'), amount, ignoreShields: z.boolean().optional() }).strict(), z.object({ kind: z.literal('revive'), hpRatio: z.number().min(0.01).max(1) }).strict(),
   z.object({ kind: z.literal('guard'), reduction: amount, teamTurns, healPerTurn: integer(0, 10000).optional() }).strict(),
   z.object({ kind: z.literal('dispel-shields') }).strict(),
+  z.object({ kind: z.literal('cleanse-debuffs') }).strict(),
   z.object({ kind: z.literal('shield-block'), teamTurns }).strict(),
   z.object({ kind: z.literal('ability-block'), teamTurns }).strict(),
   z.object({ kind: z.literal('prevent-defeat') }).strict(),

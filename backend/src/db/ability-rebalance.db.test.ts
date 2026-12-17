@@ -19,7 +19,7 @@ it('publica o balanceamento no CMS e atualiza autoria anterior preservando efeit
   const reflection = catalog.abilities.find((a) => a.id === 'damage-reflection')!;
   const retaliation = catalog.abilities.find((a) => a.id === 'retaliation')!;
   const strike = catalog.abilities.find((a) => a.id === 'simple-strike-ii')!;
-  expect(reflection).toMatchObject({ energyCost: 30, effects: [{ kind: 'damage-reflection', percent: 50, teamTurns: 2 }] });
+  expect(reflection).toMatchObject({ energyCost: 30, effects: [{ kind: 'damage-reflection', percent: 50, teamTurns: 5 }] });
   expect(retaliation.effects).toEqual([{ kind: 'dispel-shields' }, { kind: 'shield-block', teamTurns: 2 }]);
   expect(strike.effects).toEqual([{ kind: 'damage', amount: 25 }]);
 
@@ -59,4 +59,35 @@ it('migra a duração de Repelir dano para dois turnos preservando custo e efeit
   expect((await cms.catalog()).abilities.find((a) => a.id === reflection.id)?.effects).toEqual([
     { kind: 'damage-reflection', percent: 50, teamTurns: 3 },
   ]);
+});
+
+it('atualiza as três habilidades existentes e preserva autoria posterior ao novo balanceamento', async () => {
+  const catalog = await cms.catalog();
+  const reflection = catalog.abilities.find((a) => a.id === 'damage-reflection')!;
+  const concentration = catalog.abilities.find((a) => a.id === 'deep-concentration')!;
+  const drain = catalog.abilities.find((a) => a.id === 'soul-drain')!;
+  await cms.save('abilities', { ...reflection, name: 'Reflexão personalizada', energyCost: 42, effects: [
+    { kind: 'damage-reflection', percent: 40, teamTurns: 2 }, { kind: 'heal', amount: 5 },
+  ] }, false);
+  await cms.save('abilities', { ...concentration, name: 'Limpeza personalizada', energyCost: 45, target: 'self', effects: [
+    { kind: 'concentration', teamTurns: 2 },
+  ] }, false);
+  await cms.save('abilities', { ...drain, name: 'Dreno personalizado', effects: [
+    { kind: 'drain', amount: 25 }, { kind: 'bleed', amount: 2, turns: 1 },
+  ] }, false);
+  await pool.query('DELETE FROM schema_migrations WHERE name=$1', ['060_reflection_cleanse_and_piercing_drain.sql']);
+  await migrate(pool); await seedDatabase(pool);
+  const next = await cms.catalog();
+  expect(next.abilities.find((a) => a.id === reflection.id)).toMatchObject({ name: 'Reflexão personalizada', energyCost: 42, effects: [
+    { kind: 'damage-reflection', percent: 40, teamTurns: 5 }, { kind: 'heal', amount: 5 },
+  ] });
+  expect(next.abilities.find((a) => a.id === concentration.id)).toMatchObject({ name: 'Limpeza personalizada', energyCost: 25, target: 'ally', effects: [
+    { kind: 'cleanse-debuffs' },
+  ] });
+  expect(next.abilities.find((a) => a.id === drain.id)).toMatchObject({ name: 'Dreno personalizado', energyCost: 35, effects: [
+    { kind: 'drain', amount: 25, ignoreShields: true }, { kind: 'bleed', amount: 2, turns: 1 },
+  ] });
+  await cms.save('abilities', { ...next.abilities.find((a) => a.id === concentration.id)!, energyCost: 28 }, false);
+  await migrate(pool); await seedDatabase(pool);
+  expect((await cms.catalog()).abilities.find((a) => a.id === concentration.id)?.energyCost).toBe(28);
 });
