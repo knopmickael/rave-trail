@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { assets } from '../assets';
+import { getAssetSource } from '../asset-preloader';
 import { SOUND_EFFECT_EVENT, type SoundEffect } from './soundEffects';
 
 interface GameAudioOptions {
+  enabled?: boolean;
   inBattle: boolean;
   finalBattle?: boolean;
   volume: number;
@@ -20,7 +22,7 @@ function play(audio: HTMLAudioElement) {
   }
 }
 
-export function useGameAudio({ inBattle, finalBattle = false, volume, muted }: GameAudioOptions) {
+export function useGameAudio({ inBattle, finalBattle = false, volume, muted, enabled = true }: GameAudioOptions) {
   const musicRef = useRef<HTMLAudioElement[]>([]);
   const effectsRef = useRef<Partial<Record<SoundEffect, HTMLAudioElement>>>({});
   const track = inBattle ? finalBattle ? 2 : 1 : 0;
@@ -33,8 +35,9 @@ export function useGameAudio({ inBattle, finalBattle = false, volume, muted }: G
   mutedRef.current = muted;
 
   useEffect(() => {
+    if (!enabled) return;
     const music = [assets.baseAudio, assets.fightAudio, assets.finalFightAudio].map((src) => {
-      const audio = new Audio(src);
+      const audio = new Audio(getAssetSource(src));
       audio.loop = true;
       audio.preload = 'auto';
       audio.volume = mutedRef.current ? 0 : volumeRef.current / 100;
@@ -45,7 +48,7 @@ export function useGameAudio({ inBattle, finalBattle = false, volume, muted }: G
       turn: assets.changeTurnAudio, defeated: assets.playerDeathAudio,
       victory: assets.battleWinAudio, defeat: assets.battleLoseAudio,
     }).map(([key, src]) => {
-      const audio = new Audio(src);
+      const audio = new Audio(getAssetSource(src));
       audio.preload = 'auto';
       audio.volume = mutedRef.current ? 0 : volumeRef.current / 100;
       return [key, audio];
@@ -85,7 +88,7 @@ export function useGameAudio({ inBattle, finalBattle = false, volume, muted }: G
       musicRef.current = [];
       effectsRef.current = {};
     };
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
     musicRef.current.forEach((audio, index) => {
@@ -95,7 +98,7 @@ export function useGameAudio({ inBattle, finalBattle = false, volume, muted }: G
         play(audio);
       }
     });
-  }, [track]);
+  }, [track, enabled]);
 
   useEffect(() => {
     const nextVolume = muted ? 0 : volume / 100;

@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { assets } from '../assets';
+import { getAssetSource, preloadMediaAsset, subscribeAssetProgress } from '../asset-preloader';
 import './sky-background.css';
 
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
+const getSkySource = () => getAssetSource(assets.skyVideo);
 
 /** Montado uma única vez: trocar de tela não reinicia o movimento do céu. */
 export function SkyBackground({ sunset = false }: { sunset?: boolean }) {
@@ -11,6 +13,7 @@ export function SkyBackground({ sunset = false }: { sunset?: boolean }) {
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   const [source, setSource] = useState<string | null>(null);
+  const cachedSource = useSyncExternalStore(subscribeAssetProgress, getSkySource);
 
   useEffect(() => {
     const preference = window.matchMedia?.(reducedMotionQuery);
@@ -22,27 +25,17 @@ export function SkyBackground({ sunset = false }: { sunset?: boolean }) {
   }, []);
 
   useEffect(() => {
-    if (reducedMotion || failed) return;
-    const controller = new AbortController();
-    let objectUrl: string | undefined;
+    if (reducedMotion) return;
+    let active = true;
     // canplaythrough é uma estimativa; um Blob só fica disponível após baixar tudo.
-    void fetch(assets.skyVideo, { signal: controller.signal, priority: 'low' })
-      .then((response) => {
-        if (!response.ok) throw new Error('Vídeo indisponível');
-        return response.blob();
-      })
-      .then((blob) => {
-        if (controller.signal.aborted) return;
-        objectUrl = URL.createObjectURL(blob);
-        setSource(objectUrl);
-      })
-      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    void preloadMediaAsset(assets.skyVideo)
+      .then((objectUrl) => { if (active) { setSource(objectUrl); setFailed(false); } })
+      .catch(() => { if (active) setFailed(true); });
     return () => {
-      controller.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      active = false;
       setSource(null);
     };
-  }, [reducedMotion, failed]);
+  }, [reducedMotion, cachedSource]);
 
   useEffect(() => {
     const element = video.current;

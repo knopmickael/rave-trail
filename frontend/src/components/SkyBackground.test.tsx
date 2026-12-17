@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { SkyBackground } from './SkyBackground';
+let SkyBackground: typeof import('./SkyBackground').SkyBackground;
 
 let reduced = false;
 let hidden = false;
@@ -13,7 +13,9 @@ async function download() {
   await act(async () => { finishDownload(new Blob(['video'], { type: 'video/mp4' })); });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  vi.resetModules();
+  ({ SkyBackground } = await import('./SkyBackground'));
   reduced = false;
   hidden = false;
   listeners = new Set();
@@ -26,7 +28,10 @@ beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, blob: () => new Promise<Blob>((resolve) => { finishDownload = resolve; }) }));
-  vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:menu-video'), revokeObjectURL: vi.fn() });
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = vi.fn(() => 'blob:menu-video');
+    static revokeObjectURL = vi.fn();
+  });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -71,7 +76,7 @@ it('acompanha mudanças na preferência de movimento sem recarregar a página', 
   expect(container.querySelector('video')).toBeNull();
   act(() => { reduced = false; listeners.forEach((listener) => listener()); });
   await act(async () => {});
-  await download();
+  expect(fetch).toHaveBeenCalledTimes(1);
   expect(container.querySelector('video')).not.toBeNull();
   unmount();
   expect(listeners.size).toBe(0);
@@ -97,7 +102,7 @@ it('mantém a imagem estática se o vídeo não puder ser decodificado', async (
   fireEvent.error(container.querySelector('video')!);
   expect(container.querySelector('video')).toBeNull();
   expect(container.querySelector('.sky-background-media')).toHaveStyle({ backgroundImage: 'url("/media/video/menu-background-poster.webp")' });
-  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:menu-video');
+  expect(URL.revokeObjectURL).not.toHaveBeenCalled();
 });
 
 it('altera somente o tema após a vitória, sem baixar ou reiniciar o vídeo', async () => {
@@ -129,18 +134,32 @@ it('mantém o poster se o download falhar ou o autoplay for bloqueado', async ()
   expect(next.container.querySelector('video')).not.toHaveClass('is-playing');
 });
 
-it('aborta o download pendente ao desmontar e ignora sua resposta atrasada', async () => {
+it('retoma o céu quando uma nova tentativa do carregamento compartilhado termina', async () => {
+  vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'));
+  const view = render(<SkyBackground />);
+  await act(async () => {});
+  expect(view.container.querySelector('video')).toBeNull();
+  const { preloadMediaAsset } = await import('../asset-preloader');
+  const retry = preloadMediaAsset('/media/video/menu-background-default.mp4');
+  await act(async () => {});
+  await download();
+  await retry;
+  expect(view.container.querySelector('video')).not.toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it('preserva o download compartilhado ao desmontar e ignora sua resposta atrasada', async () => {
   const view = render(<SkyBackground />);
   await act(async () => {});
   const signal = vi.mocked(fetch).mock.calls[0][1]!.signal!;
   view.unmount();
-  expect(signal.aborted).toBe(true);
+  expect(signal.aborted).toBe(false);
   await download();
-  expect(URL.createObjectURL).not.toHaveBeenCalled();
+  expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
   expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
 });
 
-it('libera o Blob ao reduzir movimento e não inicia o vídeo numa aba oculta', async () => {
+it('reutiliza o Blob ao reduzir movimento e não inicia o vídeo numa aba oculta', async () => {
   hidden = true;
   const view = render(<SkyBackground />);
   await act(async () => {});
@@ -148,5 +167,5 @@ it('libera o Blob ao reduzir movimento e não inicia o vídeo numa aba oculta', 
   expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
   act(() => { reduced = true; listeners.forEach((listener) => listener()); });
   expect(view.container.querySelector('video')).toBeNull();
-  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:menu-video');
+  expect(URL.revokeObjectURL).not.toHaveBeenCalled();
 });

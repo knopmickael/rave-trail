@@ -18,9 +18,10 @@ export function clearGameData() {
 }
 
 function cached<T>(key: string, fetcher: () => Promise<T>) {
+  const current = generation;
   return gameDataCache.load(key, async () => {
     const data = await fetcher();
-    preloadDataAssets(data);
+    if (current === generation) preloadDataAssets(data);
     return data;
   });
 }
@@ -126,9 +127,13 @@ export const api = {
 /** Preload all accessible screens; locked maps are requested when they unlock. */
 export async function preloadGameData(client = api) {
   const current = generation;
-  const maps = client.campaigns().then((campaigns) => current === generation
+  const campaigns = client.campaigns();
+  const maps = campaigns.then((campaigns) => current === generation
     ? Promise.all(campaigns.filter((campaign) => campaign.available).map((campaign) => client.campaignMap(campaign.id))) : []);
-  await Promise.all([client.catalog(), client.progress(), client.characterUnlocks(), client.quickBattle(), maps]);
+  const data = await Promise.all([client.catalog(), client.progress(), client.characterUnlocks(), client.quickBattle(), campaigns, maps]);
+  if (current !== generation) return;
+  preloadDataAssets(data);
+  return data;
 }
 
 async function requestBattle(path: string, body?: unknown) {

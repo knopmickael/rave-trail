@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import type { PlayerProgress, User } from '@game/contracts';
-import { api, ApiError, clearGameData, gameDataCache, preloadGameData } from './api';
-import { preloadGameAssets } from './asset-preloader';
+import { api, ApiError, clearGameData, gameDataCache } from './api';
+import { useStartupLoading } from './useStartupLoading';
 import { assets } from './assets';
 import { CharacterList } from './features/characters/CharacterList';
 import { MainMenu } from './features/menu/MainMenu';
@@ -27,7 +27,9 @@ import { multiplayerStorageKey } from './features/multiplayer/client';
 
 const battleScreenImport = () => import('./features/battle/BattleScreen');
 const BattleScreen = lazy(() => battleScreenImport().then((module) => ({ default: module.BattleScreen })));
-const MultiplayerScreen = lazy(() => import('./features/multiplayer/MultiplayerScreen').then((module) => ({ default: module.MultiplayerScreen })));
+const multiplayerScreenImport = () => import('./features/multiplayer/MultiplayerScreen');
+const MultiplayerScreen = lazy(() => multiplayerScreenImport().then((module) => ({ default: module.MultiplayerScreen })));
+const preloadScreenModules = () => Promise.all([battleScreenImport(), multiplayerScreenImport()]);
 
 export function App() {
   return <LanguageProvider><DesktopAccess><GameApp /></DesktopAccess><AppVersion /></LanguageProvider>;
@@ -63,14 +65,14 @@ function GameContent({ screen, setScreen, user, setUser, onBackgroundChange }: {
   const [battle, setBattle] = useState<BattleRecord | null>(null);
   const [battleTitle, setBattleTitle] = useState('Batalha');
   const [checking, setChecking] = useState(true);
+  const [sessionAttempt, setSessionAttempt] = useState(0);
+  const [sessionError, setSessionError] = useState('');
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const audio = useAudioSettings();
-  useGameAudio({ inBattle: screen === 'battle' || multiplayerBattling, finalBattle: screen === 'battle' && isFinalEncounter(battle?.encounterId),
-    volume: audio.volume, muted: audio.muted });
 
   const handleSessionExpired = useCallback(() => {
     clearGameData();
@@ -80,6 +82,10 @@ function GameContent({ screen, setScreen, user, setUser, onBackgroundChange }: {
     setError('Sua sessão expirou. Entre novamente para continuar.');
     setScreen('auth');
   }, [setUser, setScreen]);
+
+  const startup = useStartupLoading(user?.id, preloadScreenModules, handleSessionExpired);
+  useGameAudio({ inBattle: screen === 'battle' || multiplayerBattling, finalBattle: screen === 'battle' && isFinalEncounter(battle?.encounterId),
+    volume: audio.volume, muted: audio.muted, enabled: startup.assetsReady });
 
   const userId = user?.id;
   useEffect(() => {
@@ -127,29 +133,18 @@ function GameContent({ screen, setScreen, user, setUser, onBackgroundChange }: {
 
   useEffect(() => {
     let active = true;
-    preloadGameAssets();
-    void battleScreenImport().catch(() => {});
+    setChecking(true);
+    setSessionError('');
     api.session().then((session) => { if (active) setUser(session); })
-      .catch((cause: Error) => { if (active) setError(cause.message); })
+      .catch((cause: Error) => { if (active) setSessionError(cause.message); })
       .finally(() => { if (active) setChecking(false); });
     return () => { active = false; };
-  }, []);
+  }, [sessionAttempt, setUser]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !startup.ready) return;
     try { if (window.sessionStorage.getItem(multiplayerStorageKey(user.id))) setScreen('multiplayer'); } catch { /* Storage is optional. */ }
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (!user) return;
-    let active = true;
-    // Screens share the same pending requests and cached results. A preload failure
-    // is retried by the affected screen using its normal error/retry interface.
-    void preloadGameData(api).catch((cause: unknown) => {
-      if (active && cause instanceof ApiError && cause.status === 401) handleSessionExpired();
-    });
-    return () => { active = false; };
-  }, [user?.id, handleSessionExpired]);
+  }, [user?.id, startup.ready]);
 
   async function authenticate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -179,6 +174,14 @@ function GameContent({ screen, setScreen, user, setUser, onBackgroundChange }: {
     } finally {
       setBusy(false);
     }
+  }
+
+  if ((!startup.ready || checking || sessionError) && (screen !== 'auth' || !!user)) {
+    return <TitleScreen checking={checking} loading progress={startup.progress} phase={startup.phase}
+      error={startup.error || sessionError || error} onRetry={startup.error || sessionError ? () => {
+        startup.retry();
+        if (sessionError) { setSessionError(''); setChecking(true); setSessionAttempt((value) => value + 1); }
+      } : undefined} />;
   }
 
   if (screen === 'characters' && user) {

@@ -29,6 +29,14 @@ input:focus-visible, .text-button:focus-visible { outline: 3px solid var(--focus
 .menu-option small { font: 11px var(--font-ui); text-align: right; }
 .title-screen--landing { gap: clamp(12px, 2.5svh, 28px); }
 .title-screen--landing .game-logo { width: min(72vw, 680px, calc(40svh * 772 / 518)); }
+.startup-entry { display: grid; justify-items: center; gap: 14px; width: min(100%, 390px); }
+.startup-progress { width: 100%; padding: 14px 18px; color: #fff8e4; background: #122b43ed; border: 1px solid #e9c57a; border-radius: 10px; box-shadow: 0 4px 16px #10283c40; }
+.startup-progress-heading { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.startup-progress progress { display: block; width: 100%; height: 12px; margin-top: 10px; border: 0; border-radius: 6px; overflow: hidden; background: #071b2b; accent-color: #f2c76f; }
+.startup-progress progress::-webkit-progress-bar { background: #071b2b; }
+.startup-progress progress::-webkit-progress-value { background: #f2c76f; border-radius: 6px; }
+.startup-progress progress::-moz-progress-bar { background: #f2c76f; border-radius: 6px; }
+.startup-progress p { margin: 9px 0 0; font-size: .85rem; line-height: 1.4; }
 .game-introduction { width: min(100%, 640px); padding: 14px 22px; border: 1px solid #fff6; border-radius: 10px; background: #fff9efed; text-align: center; }
 .game-introduction h1 { margin: 0 0 6px; color: #48210e; font-size: clamp(24px, 3vw, 32px); line-height: 1.2; }
 .game-introduction p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; text-wrap: balance; }

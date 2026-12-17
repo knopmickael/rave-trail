@@ -3,6 +3,7 @@ import { canReceiveAbility, previewActions, type BattleAction, type BattleEvent,
 import type { AbilityDefinition } from '@game/content/abilities';
 import { api, ApiError } from '../../api';
 import { assets } from '../../assets';
+import { getAssetSource } from '../../asset-preloader';
 import { isFinalEncounter } from '@game/content/campaign-rules';
 import { playSoundEffect } from '../../audio/soundEffects';
 import { AbilityTooltip } from './AbilityTooltip';
@@ -413,7 +414,7 @@ export function BattleScreen({ initialBattle, title, onBack, onSessionExpired, m
 
   return <main className={`battle-page${targetingEnemy ? ' battle-page--targeting' : ''}`} style={{ backgroundImage: `url("${finalBattle ? assets.finalBattle : assets.battle}")` }}>
     {!reducedMotion && <video className="battle-background-video" key={finalBattle ? assets.finalBattleVideo : assets.battleVideo}
-      src={finalBattle ? assets.finalBattleVideo : assets.battleVideo} poster={finalBattle ? assets.finalBattle : assets.battle}
+      src={getAssetSource(finalBattle ? assets.finalBattleVideo : assets.battleVideo)} poster={finalBattle ? assets.finalBattle : assets.battle}
       autoPlay loop muted playsInline disablePictureInPicture tabIndex={-1} aria-hidden="true" />}
     <header className="battle-header">
       <div className="battle-heading"><h1>{text(title)}</h1><p>{t('Turno {number} · {status}', { number: state.turn, status: t(active ? state.activeSide === 'player' ? 'Sua vez' : battle.botActsAt ? 'Turno do BOT COM' : 'Turno do adversário' : state.status === 'victory' ? 'Vitória' : state.status === 'abandoned' ? 'Desistência' : 'Derrota') })}</p></div>

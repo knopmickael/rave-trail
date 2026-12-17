@@ -14,6 +14,15 @@ import { encounters } from '@game/content/encounters';
 import { createBattle } from '@game/core/battle';
 import { FINAL_ENCOUNTER_ID } from '@game/content/campaign-rules';
 import { characterUnlockProgress } from '@game/core/unlocks';
+import { preloadGameAssets, waitForAssets } from './asset-preloader';
+
+vi.mock('./asset-preloader', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./asset-preloader')>(),
+  preloadGameAssets: vi.fn().mockResolvedValue(undefined),
+  waitForAssets: vi.fn().mockResolvedValue(undefined),
+  preloadDataAssets: vi.fn(),
+  preloadMediaAsset: vi.fn().mockResolvedValue('blob:sky'),
+}));
 
 vi.mock('./api', async (importOriginal) => {
   const original = await importOriginal<typeof import('./api')>();
@@ -28,6 +37,8 @@ beforeAll(() => {
 });
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(preloadGameAssets).mockResolvedValue(undefined);
+  vi.mocked(waitForAssets).mockResolvedValue(undefined);
   window.localStorage.clear();
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['pt-BR']);
   vi.mocked(api.session).mockResolvedValue(null);
@@ -46,6 +57,64 @@ beforeEach(() => {
     state: { ...createBattle(STARTER_UNIT_IDS.map((unitId) => units.find((unit) => unit.id === unitId)!), encounters[0].enemyUnitIds.map((unitId) => units.find((unit) => unit.id === unitId)!), Object.values(abilities)), status: 'abandoned' } }));
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+it('bloqueia a entrada até concluir assets e permite tentar novamente após falha', async () => {
+  let finish!: () => void;
+  vi.mocked(preloadGameAssets).mockRejectedValueOnce(new Error('Falha no download.'))
+    .mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+  const user = userEvent.setup();
+  render(<App />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Falha no download.');
+  expect(screen.queryByRole('button', { name: 'Começar jogo' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(screen.getByRole('progressbar', { name: 'Carregamento do jogo' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Carregando jogo…' })).toBeDisabled();
+  await act(async () => { finish(); });
+  expect(await screen.findByRole('button', { name: 'Começar jogo' })).toBeEnabled();
+});
+
+it('aguarda os dados e as imagens descobertas da conta antes de liberar o menu', async () => {
+  vi.mocked(api.session).mockResolvedValue({ id: '1', email: 'jogador@example.com', name: 'Aventureiro' });
+  let finishData!: (data: ReturnType<typeof createInitialProgress>) => void;
+  let finishImages!: () => void;
+  vi.mocked(api.progress).mockReturnValue(new Promise((resolve) => { finishData = resolve; }));
+  vi.mocked(waitForAssets).mockImplementation(() => new Promise<void>((resolve) => { finishImages = resolve; }));
+  render(<App />);
+  await act(async () => {});
+  expect(screen.queryByRole('button', { name: 'Começar jogo' })).not.toBeInTheDocument();
+  await act(async () => { finishData(createInitialProgress()); });
+  expect(screen.queryByRole('heading', { name: 'Menu principal' })).not.toBeInTheDocument();
+  expect(screen.getByRole('progressbar')).toBeInTheDocument();
+  await act(async () => { finishImages(); });
+  expect(await screen.findByRole('button', { name: 'Começar jogo' })).toBeEnabled();
+});
+
+it('mostra retry se a verificação de sessão falhar, sem liberar a entrada prematuramente', async () => {
+  vi.mocked(api.session).mockRejectedValueOnce(new Error('Sem conexão.'));
+  const user = userEvent.setup();
+  render(<App />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Sem conexão.');
+  expect(screen.queryByRole('button', { name: 'Começar jogo' })).not.toBeInTheDocument();
+  vi.mocked(api.session).mockResolvedValue(null);
+  await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(await screen.findByRole('button', { name: 'Começar jogo' })).toBeEnabled();
+});
+
+it('mostra carregamento após login e só abre o menu depois dos dados da nova conta', async () => {
+  vi.mocked(api.authenticate).mockResolvedValue({ id: 'new', email: 'novo@example.com', name: 'Novo' });
+  let finish!: (catalog: Awaited<ReturnType<typeof api.catalog>>) => void;
+  vi.mocked(api.catalog).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await user.type(screen.getByLabelText('E-mail'), 'novo@example.com');
+  await user.type(screen.getByLabelText('Senha'), 'senha de teste');
+  await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  expect(screen.getByRole('progressbar')).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Menu principal' })).not.toBeInTheDocument();
+  await act(async () => { finish({ units, characters: Object.values(narrativeCharacters), abilities: Object.values(abilities) }); });
+  expect(await screen.findByRole('heading', { name: 'Menu principal' })).toBeInTheDocument();
+});
 
 it('usa o mesmo fundo com entardecer salvo ao navegar pelos menus e limpa o tema ao sair', async () => {
   vi.mocked(api.session).mockResolvedValue({ id: '1', email: 'jogador@example.com', name: 'Aventureiro' });
@@ -86,7 +155,7 @@ it('atualiza o fundo ao retornar da vitória final, sem aplicar entardecer após
 it('ignora progresso atrasado da conta anterior após logout e novo login', async () => {
   vi.mocked(api.session).mockResolvedValue({ id: '1', email: 'jogador@example.com', name: 'Aventureiro' });
   let finish!: (progress: ReturnType<typeof createInitialProgress>) => void;
-  vi.mocked(api.progress).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  vi.mocked(api.progress).mockResolvedValueOnce(createInitialProgress()).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
   const user = userEvent.setup();
   const view = render(<App />);
   await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
@@ -104,15 +173,14 @@ it('ignora progresso atrasado da conta anterior após logout e novo login', asyn
   expect(view.container.querySelector('.sky-background')).not.toHaveClass('sky-background--sunset');
 });
 
-it('pede login quando a atualização do fundo recebe 401 após uma falha transitória no preload', async () => {
+it('pede login quando a nova tentativa recebe 401 após uma falha transitória no preload', async () => {
   vi.mocked(api.session).mockResolvedValue({ id: '1', email: 'jogador@example.com', name: 'Aventureiro' });
   vi.mocked(api.progress).mockRejectedValue(new ApiError('Sem conexão.', 0));
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
-  await screen.findByRole('heading', { name: 'Menu principal' });
+  expect(await screen.findByRole('alert')).toHaveTextContent('Sem conexão.');
   vi.mocked(api.progress).mockRejectedValue(new ApiError('Sessão expirada.', 401));
-  await user.click(screen.getByRole('button', { name: 'Campanha' }));
+  await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
   expect(await screen.findByLabelText('Senha')).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent('Sua sessão expirou');
 });

@@ -13,6 +13,13 @@ import { units, narrativeCharacters } from '@game/content/units';
 import { createBattle, type BattleRecord } from '@game/core/battle';
 
 vi.mock('./audio/useGameAudio', () => ({ useGameAudio: () => {} }));
+vi.mock('./asset-preloader', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./asset-preloader')>(),
+  preloadGameAssets: vi.fn().mockResolvedValue(undefined),
+  waitForAssets: vi.fn().mockResolvedValue(undefined),
+  preloadDataAssets: vi.fn(),
+  preloadMediaAsset: vi.fn().mockResolvedValue('blob:sky'),
+}));
 
 const account = { id: 'player-1', email: 'player@example.com', name: 'Guarda' };
 const catalog = { units, characters: Object.values(narrativeCharacters), abilities: Object.values(abilities) };
@@ -24,6 +31,8 @@ const paths = () => fetchMock.mock.calls.map(([path]) => String(path));
 const count = (path: string) => paths().filter((entry) => entry === `/api${path}`).length;
 
 beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   clearGameData();
   fetchMock.mockReset();
   window.localStorage.clear();
