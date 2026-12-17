@@ -43,7 +43,7 @@ it('prioriza a preferência salva, troca imediatamente e restaura após remontar
   const user = userEvent.setup();
   const first = render(<LanguageProvider><Sample /></LanguageProvider>);
   expect(screen.getByRole('heading', { name: 'Configurações' })).toBeInTheDocument();
-  await user.selectOptions(screen.getByLabelText('Idioma'), 'en');
+  await user.click(screen.getByRole('button', { name: 'English' }));
   expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
   expect(screen.getByText('Incorrect email or password.')).toBeInTheDocument();
   expect(screen.getByText('$9.90')).toBeInTheDocument();
@@ -52,8 +52,8 @@ it('prioriza a preferência salva, troca imediatamente e restaura após remontar
   expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en');
   first.unmount();
   render(<LanguageProvider><Sample /></LanguageProvider>);
-  expect(screen.getByLabelText('Language')).toHaveValue('en');
-  await user.selectOptions(screen.getByLabelText('Language'), 'pt-BR');
+  expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
+  await user.click(screen.getByRole('button', { name: 'Português' }));
   expect(document.documentElement.lang).toBe('pt-BR');
   expect(screen.getByText(/US\$\s*9,90/)).toBeInTheDocument();
 });
@@ -62,33 +62,47 @@ it('segue alterações do navegador no modo automático e sincroniza a preferên
   const languages = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-GB']);
   const user = userEvent.setup();
   render(<LanguageProvider><Sample /></LanguageProvider>);
-  expect(screen.getByLabelText('Language')).toHaveValue('auto');
+  expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
+  expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBeNull();
   languages.mockReturnValue(['pt-PT']);
   fireEvent(window, new Event('languagechange'));
   expect(screen.getByRole('heading', { name: 'Configurações' })).toBeInTheDocument();
-  await user.selectOptions(screen.getByLabelText('Idioma'), 'pt-BR');
+  await user.click(screen.getByRole('button', { name: 'Português' }));
   languages.mockReturnValue(['en-US']);
   fireEvent(window, new Event('languagechange'));
   expect(screen.getByRole('heading', { name: 'Configurações' })).toBeInTheDocument();
   act(() => window.dispatchEvent(new StorageEvent('storage', { key: LANGUAGE_STORAGE_KEY, newValue: 'en', storageArea: window.localStorage })));
-  expect(screen.getByLabelText('Language')).toHaveValue('en');
+  expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
   act(() => window.dispatchEvent(new StorageEvent('storage', { key: LANGUAGE_STORAGE_KEY, newValue: null, storageArea: window.localStorage })));
-  expect(screen.getByLabelText('Language')).toHaveValue('auto');
-  await user.selectOptions(screen.getByLabelText('Language'), 'pt-BR');
-  await user.selectOptions(screen.getByLabelText('Idioma'), 'auto');
+  expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
 });
 
 it('ignora valores inválidos e funciona com armazenamento bloqueado', async () => {
   window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'invalid');
   const first = render(<LanguageProvider><Sample /></LanguageProvider>);
-  expect(screen.getByLabelText('Idioma')).toHaveValue('auto');
+  expect(screen.getByRole('button', { name: 'Português' })).toHaveAttribute('aria-pressed', 'true');
   first.unmount();
   vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
   render(<LanguageProvider><Sample /></LanguageProvider>);
-  await userEvent.setup().selectOptions(screen.getByLabelText('Idioma'), 'en');
+  await userEvent.setup().click(screen.getByRole('button', { name: 'English' }));
   expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+});
+
+it('oferece duas bandeiras acessíveis e permite selecionar o idioma pelo teclado', async () => {
+  const user = userEvent.setup();
+  render(<LanguageProvider><LanguageSelector /></LanguageProvider>);
+  expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+  const group = screen.getByRole('group', { name: 'Idioma' });
+  expect(group.querySelectorAll('button')).toHaveLength(2);
+  await user.tab();
+  expect(screen.getByRole('button', { name: 'Português' })).toHaveFocus();
+  await user.tab();
+  await user.keyboard('{Enter}');
+  expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Português' })).toHaveAttribute('aria-pressed', 'false');
+  expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en');
 });
 
 it('mantém os parâmetros das traduções e insere nomes literalmente', () => {

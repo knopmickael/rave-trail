@@ -79,6 +79,7 @@ it('reutiliza os dados no boot e na navegação, revalidando somente o cooldown 
   expect(count('/campaigns/path-2/map')).toBe(0);
   const requests = paths().length;
   await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
   for (let visit = 0; visit < 2; visit++) {
     await user.click(screen.getByRole('button', { name: 'Campanha' }));
     expect(screen.queryByText('Carregando campanhas…')).not.toBeInTheDocument();

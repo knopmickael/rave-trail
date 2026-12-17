@@ -1,9 +1,13 @@
-.language-selector { display: grid; gap: 8px; min-width: 0; font-family: var(--font-ui); color: #233b38; }
-.language-selector label { font-size: 14px; }
-.language-selector select { width: 100%; min-height: 42px; max-width: 100%; padding: 9px 30px 9px 12px; border: 1px solid #9a7651; border-radius: 6px; background: #fffaf0; color: #233b38; cursor: pointer; }
-.language-selector select:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+.language-selector { display: grid; gap: 10px; min-width: 0; font-family: var(--font-ui); color: #233b38; }
+.language-flags { display: flex; gap: 10px; }
+.language-flag { position: relative; display: grid; place-items: center; width: 54px; min-height: 46px; padding: 8px; border: 2px solid #9a7651; border-radius: 8px; background: #fff9ef; box-shadow: 0 2px 5px #132f4326; cursor: pointer; }
+.language-flag img { display: block; width: 36px; height: 24px; object-fit: cover; border-radius: 2px; }
+.language-flag:hover { background: #ffedce; border-color: #88320f; }
+.language-flag[aria-pressed="true"] { border-color: #88320f; background: #ffdda6; box-shadow: 0 0 0 1px #88320f; }
+.language-flag[aria-pressed="true"]::after { content: '✓'; position: absolute; right: -5px; bottom: -5px; display: grid; place-items: center; width: 17px; height: 17px; border: 1px solid #fff9ef; border-radius: 50%; background: #48210e; color: #fff9ef; font: 700 12px/1 var(--font-ui); }
+.language-flag:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 4px; }
 .language-selector p { margin: 0; font-size: 13px; line-height: 1.5; }
-.entry-language { align-self: end; width: min(100%, 240px); padding: 10px 14px; border-radius: 10px; background: #fff9efed; }
-.with-panel > .entry-language { position: absolute; top: var(--page-block-inset); right: var(--page-inset); z-index: 2; width: min(240px, calc(100vw - 2 * var(--page-inset))); }
+.entry-language { align-self: end; padding: 4px; }
+.with-panel > .entry-language { position: absolute; top: var(--page-block-inset); right: var(--page-inset); z-index: 2; }
 .settings-dialog .language-selector { margin-bottom: 24px; }
 @media (min-width: 1000px) { .title-screen--landing > .entry-language { position: absolute; top: var(--page-block-inset); right: var(--page-inset); } }

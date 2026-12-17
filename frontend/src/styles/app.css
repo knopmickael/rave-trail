@@ -28,7 +28,7 @@ input:focus-visible, .text-button:focus-visible { outline: 3px solid var(--focus
 .menu-option:disabled { opacity: .5; cursor: not-allowed; }
 .menu-option small { font: 11px var(--font-ui); text-align: right; }
 .title-screen--landing { gap: clamp(12px, 2.5svh, 28px); }
-.title-screen--landing .game-logo { width: min(72vw, 680px, calc(40svh * 772 / 518)); }
+.title-screen--landing .game-logo { width: min(72vw, 680px, calc(55svh * 772 / 518)); }
 .startup-entry { display: grid; justify-items: center; gap: 14px; width: min(100%, 390px); }
 .startup-progress { width: 100%; padding: 14px 18px; color: #fff8e4; background: #122b43ed; border: 1px solid #e9c57a; border-radius: 10px; box-shadow: 0 4px 16px #10283c40; }
 .startup-progress-heading { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; font-variant-numeric: tabular-nums; }
@@ -37,11 +37,7 @@ input:focus-visible, .text-button:focus-visible { outline: 3px solid var(--focus
 .startup-progress progress::-webkit-progress-value { background: #f2c76f; border-radius: 6px; }
 .startup-progress progress::-moz-progress-bar { background: #f2c76f; border-radius: 6px; }
 .startup-progress p { margin: 9px 0 0; font-size: .85rem; line-height: 1.4; }
-.game-introduction { width: min(100%, 640px); padding: 14px 22px; border: 1px solid #fff6; border-radius: 10px; background: #fff9efed; text-align: center; }
-.game-introduction h1 { margin: 0 0 6px; color: #48210e; font-size: clamp(24px, 3vw, 32px); line-height: 1.2; }
-.game-introduction p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; text-wrap: balance; }
-.game-introduction a { color: #9a3d0b; font-size: 14px; text-underline-offset: 3px; }
-.game-introduction a:focus-visible, .desktop-access a:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 4px; }
+.desktop-access a:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 4px; }
 .javascript-notice { margin: 0; padding: 16px; background: #fff9ef; color: #233b38; text-align: center; }
 .indieradar-badge { display: block; width: min(100%, 320px); border-radius: 8px; }
 .indieradar-badge img { display: block; width: 100%; height: auto; }
@@ -50,7 +46,6 @@ input:focus-visible, .text-button:focus-visible { outline: 3px solid var(--focus
   :root { --page-inset: clamp(16px, 2vw, 32px); }
   .title-screen:not(.with-panel) { min-height: 100svh; padding-block: var(--page-block-inset); gap: 20px; }
   .title-screen:not(.with-panel) > .game-logo { width: min(64vw, 680px, calc(58svh * 772 / 518)); }
-  .title-screen--landing > .game-logo { width: min(64vw, 680px, calc(36svh * 772 / 518)); }
   .title-screen--landing { gap: 12px; }
 }
 @media (max-height: 720px) { .with-panel > .game-logo { width: min(30vw, 160px); } }

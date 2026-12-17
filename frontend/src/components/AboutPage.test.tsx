@@ -43,7 +43,7 @@ it('hidrata o HTML português e aplica a escolha inglesa sem divergências nem a
 it('permite trocar o idioma no Sobre e reaproveita essa escolha ao voltar ao jogo', async () => {
   const user = userEvent.setup();
   const about = render(<AboutApp />);
-  await user.selectOptions(screen.getByLabelText('Idioma'), 'en');
+  await user.click(screen.getByRole('button', { name: 'English' }));
   expect(screen.getByRole('heading', { name: 'Discover Rave Trail' })).toBeInTheDocument();
   expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en');
   about.unmount();
@@ -56,8 +56,8 @@ it('segue o idioma do navegador quando a escolha é automática', async () => {
   const user = userEvent.setup();
   render(<AboutApp />);
   expect(screen.getByRole('heading', { name: 'Discover Rave Trail' })).toBeInTheDocument();
-  expect(screen.getByLabelText('Language')).toHaveValue('auto');
-  await user.selectOptions(screen.getByLabelText('Language'), 'pt-BR');
+  expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
+  await user.click(screen.getByRole('button', { name: 'Português' }));
   expect(screen.getByRole('heading', { name: 'Conheça Rave Trail' })).toBeInTheDocument();
   expect(document.documentElement.lang).toBe('pt-BR');
 });

@@ -40,6 +40,7 @@ export const messages = {
   'Automático (navegador)': 'Automatic (browser)',
   'Idioma atual: {language}. Sua escolha é salva neste navegador.': 'Current language: {language}. Your choice is saved in this browser.',
   'Começar jogo': 'Start game',
+  'Sobre / Como jogar': 'About / How to play',
   'Carregando jogo…': 'Loading game…',
   'Carregamento do jogo': 'Game loading',
   'Preparando imagens, vídeos e sons…': 'Preparing images, videos and sounds…',

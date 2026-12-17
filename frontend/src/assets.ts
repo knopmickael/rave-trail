@@ -1,5 +1,7 @@
 export const assets = {
   logo: '/media/images/logo-rave-trail.png',
+  brazilFlag: '/media/images/flag-br.svg',
+  usFlag: '/media/images/flag-us.svg',
   sky: '/media/video/menu-background-poster.webp',
   skyVideo: '/media/video/menu-background-default.mp4',
   baseAudio: '/media/audio/base.mp3',

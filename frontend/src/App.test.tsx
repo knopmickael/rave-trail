@@ -58,19 +58,22 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-it('bloqueia a entrada até concluir assets e permite tentar novamente após falha', async () => {
+it('mostra erro de assets e retry somente depois de solicitar entrada com sessão salva', async () => {
+  vi.mocked(api.session).mockResolvedValue({ id: '1', email: 'jogador@example.com', name: 'Aventureiro' });
   let finish!: () => void;
   vi.mocked(preloadGameAssets).mockRejectedValueOnce(new Error('Falha no download.'))
     .mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
   const user = userEvent.setup();
   render(<App />);
+  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Falha no download.');
   expect(screen.queryByRole('button', { name: 'Começar jogo' })).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
   expect(screen.getByRole('progressbar', { name: 'Carregamento do jogo' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Carregando jogo…' })).toBeDisabled();
   await act(async () => { finish(); });
-  expect(await screen.findByRole('button', { name: 'Começar jogo' })).toBeEnabled();
+  expect(await screen.findByRole('heading', { name: 'Menu principal' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Começar jogo' })).not.toBeInTheDocument();
 });
 
 it('aguarda os dados e as imagens descobertas da conta antes de liberar o menu', async () => {
@@ -79,14 +82,17 @@ it('aguarda os dados e as imagens descobertas da conta antes de liberar o menu',
   let finishImages!: () => void;
   vi.mocked(api.progress).mockReturnValue(new Promise((resolve) => { finishData = resolve; }));
   vi.mocked(waitForAssets).mockImplementation(() => new Promise<void>((resolve) => { finishImages = resolve; }));
+  const user = userEvent.setup();
   render(<App />);
-  await act(async () => {});
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
   expect(screen.queryByRole('button', { name: 'Começar jogo' })).not.toBeInTheDocument();
   await act(async () => { finishData(createInitialProgress()); });
   expect(screen.queryByRole('heading', { name: 'Menu principal' })).not.toBeInTheDocument();
   expect(screen.getByRole('progressbar')).toBeInTheDocument();
   await act(async () => { finishImages(); });
-  expect(await screen.findByRole('button', { name: 'Começar jogo' })).toBeEnabled();
+  expect(await screen.findByRole('heading', { name: 'Menu principal' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Começar jogo' })).not.toBeInTheDocument();
 });
 
 it('mostra retry se a verificação de sessão falhar, sem liberar a entrada prematuramente', async () => {
@@ -94,6 +100,7 @@ it('mostra retry se a verificação de sessão falhar, sem liberar a entrada pre
   const user = userEvent.setup();
   render(<App />);
   expect(await screen.findByRole('alert')).toHaveTextContent('Sem conexão.');
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Começar jogo' })).not.toBeInTheDocument();
   vi.mocked(api.session).mockResolvedValue(null);
   await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
@@ -103,17 +110,48 @@ it('mostra retry se a verificação de sessão falhar, sem liberar a entrada pre
 it('mostra carregamento após login e só abre o menu depois dos dados da nova conta', async () => {
   vi.mocked(api.authenticate).mockResolvedValue({ id: 'new', email: 'novo@example.com', name: 'Novo' });
   let finish!: (catalog: Awaited<ReturnType<typeof api.catalog>>) => void;
+  let finishAssets!: () => void;
+  vi.mocked(preloadGameAssets).mockReturnValue(new Promise<void>((resolve) => { finishAssets = resolve; }));
   vi.mocked(api.catalog).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
   const user = userEvent.setup();
   render(<App />);
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  expect(screen.queryByText(/Um RPG de fantasia e estratégia por turnos/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Conheça o jogo e saiba como jogar' })).not.toBeInTheDocument();
   await user.type(screen.getByLabelText('E-mail'), 'novo@example.com');
   await user.type(screen.getByLabelText('Senha'), 'senha de teste');
   await user.click(screen.getByRole('button', { name: 'Entrar' }));
   expect(screen.getByRole('progressbar')).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Menu principal' })).not.toBeInTheDocument();
   await act(async () => { finish({ units, characters: Object.values(narrativeCharacters), abilities: Object.values(abilities) }); });
+  expect(screen.getByRole('progressbar')).toBeInTheDocument();
+  await act(async () => { finishAssets(); });
   expect(await screen.findByRole('heading', { name: 'Menu principal' })).toBeInTheDocument();
+});
+
+it('abre Sobre / Como jogar dentro do game e volta ao mesmo jogador sem navegar nem recarregar o céu', async () => {
+  vi.mocked(api.session).mockResolvedValue({ id: '1', email: 'jogador@example.com', name: 'Aventureiro' });
+  const user = userEvent.setup();
+  const view = render(<App />);
+  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
+  await screen.findByRole('heading', { name: 'Menu principal' });
+  const background = view.container.querySelector('.sky-background');
+  const location = window.location.href;
+  await user.click(screen.getByRole('button', { name: 'Sobre / Como jogar' }));
+  expect(screen.getByRole('heading', { name: 'Conheça Rave Trail' })).toHaveFocus();
+  expect(screen.getByRole('heading', { name: 'Como jogar Rave Trail' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Começar a jogar' })).not.toBeInTheDocument();
+  expect(view.container.querySelectorAll('a[href="https://rave-trail.com.br/"]')).toHaveLength(0);
+  await user.click(screen.getByRole('button', { name: 'English' }));
+  expect(screen.getByRole('heading', { name: 'How to play Rave Trail' })).toBeInTheDocument();
+  await user.click(screen.getAllByRole('button', { name: 'Back to main menu' })[0]);
+  expect(await screen.findByRole('button', { name: 'Open Aventureiro’s profile' })).toBeInTheDocument();
+  expect(view.container.querySelector('.sky-background')).toBe(background);
+  expect(window.location.href).toBe(location);
+  expect(api.session).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
 });
 
 it('usa o mesmo fundo com entardecer salvo ao navegar pelos menus e limpa o tema ao sair', async () => {
@@ -178,6 +216,7 @@ it('pede login quando a nova tentativa recebe 401 após uma falha transitória n
   vi.mocked(api.progress).mockRejectedValue(new ApiError('Sem conexão.', 0));
   const user = userEvent.setup();
   render(<App />);
+  await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Sem conexão.');
   vi.mocked(api.progress).mockRejectedValue(new ApiError('Sessão expirada.', 401));
   await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
@@ -282,7 +321,7 @@ it('exibe o logo e nomes dos itens sem textos auxiliares e abre o perfil pelo ca
   expect(screen.getByRole('img', { name: 'Rave Trail' })).toBeInTheDocument();
   const menu = screen.getByRole('navigation', { name: 'Opções do menu principal' });
   expect(within(menu).getAllByRole('button').map((button) => button.textContent)).toEqual([
-    'Campanha', 'Batalha rápida', 'Lista de personagens', 'Quadro de missões', 'Loja', 'Multiplayer', 'Configurações',
+    'Campanha', 'Batalha rápida', 'Lista de personagens', 'Quadro de missões', 'Loja', 'Multiplayer', 'Sobre / Como jogar', 'Configurações',
   ]);
   expect(within(menu).queryByText('Em breve')).not.toBeInTheDocument();
   expect(within(menu).queryByText('Em desenvolvimento')).not.toBeInTheDocument();
@@ -497,7 +536,7 @@ it('detecta inglês no navegador e troca o idioma do formulário e do erro sem p
   await user.type(screen.getByLabelText('Password'), 'incorrect password');
   await user.click(screen.getByRole('button', { name: 'Sign in' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect email or password.');
-  await user.selectOptions(screen.getByLabelText('Language'), 'pt-BR');
+  await user.click(screen.getByRole('button', { name: 'Português' }));
   expect(screen.getByRole('heading', { name: 'Continue sua jornada' })).toBeInTheDocument();
   expect(screen.getByLabelText('E-mail')).toHaveValue('player@example.com');
   expect(screen.getByLabelText('Senha')).toHaveValue('incorrect password');
@@ -513,7 +552,7 @@ it('troca para inglês nas configurações e localiza personagens, missões e ca
   render(<App />);
   await user.click(await screen.findByRole('button', { name: 'Começar jogo' }));
   await user.click(screen.getByRole('button', { name: 'Configurações' }));
-  await user.selectOptions(screen.getByLabelText('Idioma'), 'en');
+  await user.click(screen.getByRole('button', { name: 'English' }));
   expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Open Guarda’s profile' })).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Close settings' }));

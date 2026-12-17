@@ -17,12 +17,15 @@ beforeAll(async () => {
       ? [[asset.fileName, new JSDOM(String(asset.source)).window.document] as const] : [])));
 }, 30_000);
 
-it('publica a apresentação no HTML inicial sem depender de JavaScript nem autenticação', () => {
+it('publica a entrada simplificada no HTML inicial sem descrição nem link de apresentação', () => {
   const document = pages.get('index.html')!;
   expect(document.querySelectorAll('h1')).toHaveLength(1);
   expect(document.querySelector('h1')?.textContent).toBe('Rave Trail');
-  expect(document.querySelector('#root')?.textContent).toContain('RPG de fantasia e estratégia por turnos');
-  expect(document.querySelector('#root a[href="/sobre/"]')).not.toBeNull();
+  expect(document.querySelector('#root')?.textContent).not.toContain('RPG de fantasia e estratégia por turnos');
+  expect(document.querySelector('#root a[href="/sobre/"]')).toBeNull();
+  expect(document.querySelector('#root img[alt="Rave Trail"]')).not.toBeNull();
+  expect(document.querySelectorAll('#root .language-flag')).toHaveLength(2);
+  expect(document.querySelector('#root progress')).toBeNull();
   expect(document.querySelector('noscript')?.textContent).toContain('JavaScript');
   expect(document.documentElement.lang).toBe('pt-BR');
 });

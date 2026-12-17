@@ -18,6 +18,7 @@ import { FINAL_ENCOUNTER_ID, isFinalEncounter } from '@game/content/campaign-rul
 import { SkyBackground } from './components/SkyBackground';
 import { DesktopAccess } from './components/DesktopAccess';
 import { TitleScreen } from './components/TitleScreen';
+import { GameHelp } from './components/GameHelp';
 import { version } from '../../package.json';
 import { LanguageProvider, useI18n } from './i18n/LanguageProvider';
 import { AnalyticsConsent } from './analytics/AnalyticsConsent';
@@ -40,7 +41,7 @@ function AppVersion() {
   return <span className="app-version" aria-label={t('Versão do aplicativo {version}', { version })}>v{version}</span>;
 }
 
-type GameScreen = 'title' | 'auth' | 'menu' | 'characters' | 'store' | 'campaigns' | 'map' | 'quick-battle' | 'unlocks' | 'battle' | 'multiplayer';
+type GameScreen = 'title' | 'auth' | 'menu' | 'characters' | 'store' | 'campaigns' | 'map' | 'quick-battle' | 'unlocks' | 'battle' | 'multiplayer' | 'help';
 type MenuBackgroundState = { userId: string; sunset: boolean };
 
 function GameApp() {
@@ -176,18 +177,22 @@ function GameContent({ screen, setScreen, user, setUser, onBackgroundChange }: {
     }
   }
 
-  if ((!startup.ready || checking || sessionError) && (screen !== 'auth' || !!user)) {
-    return <TitleScreen checking={checking} loading progress={startup.progress} phase={startup.phase}
-      error={startup.error || sessionError || error} onRetry={startup.error || sessionError ? () => {
-        startup.retry();
-        if (sessionError) { setSessionError(''); setChecking(true); setSessionAttempt((value) => value + 1); }
-      } : undefined} />;
+  if (screen === 'title') return <TitleScreen checking={checking} error={sessionError || error}
+    onRetry={sessionError ? () => { setSessionError(''); setChecking(true); setSessionAttempt((value) => value + 1); } : undefined}
+    onStart={() => { setError(''); setScreen(user ? 'menu' : 'auth'); }} />;
+
+  // Preload silently on the title/login screens. Show one uninterrupted wait after authentication.
+  if (user && !startup.ready) {
+    return <TitleScreen loading progress={startup.progress} phase={startup.phase}
+      error={startup.error} onRetry={startup.error ? startup.retry : undefined} />;
   }
 
   if (screen === 'characters' && user) {
     return <CharacterList onBack={() => setScreen(charactersReturn)} onSessionExpired={handleSessionExpired}
       backLabel={charactersReturn === 'map' ? 'Voltar ao mapa' : charactersReturn === 'quick-battle' ? 'Voltar à Batalha rápida' : 'Voltar ao menu principal'} />;
   }
+
+  if (screen === 'help' && user) return <GameHelp onBack={() => setScreen('menu')} />;
 
   if (screen === 'store' && user) {
     return <Store onBack={() => setScreen('menu')} onSessionExpired={handleSessionExpired} />;
@@ -232,6 +237,7 @@ function GameContent({ screen, setScreen, user, setUser, onBackgroundChange }: {
       audioVolume={audio.volume} audioMuted={audio.muted}
       onAudioVolumeChange={audio.setVolume} onAudioMutedChange={audio.setMuted}
       onOpenProfile={() => setError('')}
+      onOpenHelp={() => { setError(''); setScreen('help'); }}
       onOpenCampaigns={() => { setError(''); setScreen('campaigns'); }}
       onOpenQuickBattle={() => { setError(''); setScreen('quick-battle'); }}
       onOpenMultiplayer={() => { setError(''); setScreen('multiplayer'); }}
@@ -239,11 +245,6 @@ function GameContent({ screen, setScreen, user, setUser, onBackgroundChange }: {
       onOpenStore={() => { setError(''); setScreen('store'); }}
       onOpenCharacters={() => { setError(''); setCharactersReturn('menu'); setScreen('characters'); }} />;
   }
-
-  if (screen === 'title') return <TitleScreen checking={checking} error={error} onStart={() => {
-    setError('');
-    setScreen(user ? 'menu' : 'auth');
-  }} />;
 
   return (
     <main className="title-screen with-panel">

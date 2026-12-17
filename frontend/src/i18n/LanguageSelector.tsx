@@ -1,17 +1,23 @@
 import { useId } from 'react';
-import { isLanguagePreference, useI18n } from './LanguageProvider';
+import { useI18n } from './LanguageProvider';
+import { assets } from '../assets';
+
+const languages = [
+  { locale: 'pt-BR', label: 'Português', flag: assets.brazilFlag },
+  { locale: 'en', label: 'English', flag: assets.usFlag },
+] as const;
 
 export function LanguageSelector({ details = false }: { details?: boolean }) {
   const id = useId();
-  const { t, locale, preference, setPreference } = useI18n();
+  const { t, locale, setPreference } = useI18n();
   return <div className="language-selector">
-    <label htmlFor={id}>{t('Idioma')}</label>
-    <select id={id} value={preference} aria-describedby={details ? `${id}-help` : undefined}
-      onChange={(event) => { if (isLanguagePreference(event.target.value)) setPreference(event.target.value); }}>
-      <option value="auto">{t('Automático (navegador)')}</option>
-      <option value="pt-BR" lang="pt-BR">Português</option>
-      <option value="en" lang="en">English</option>
-    </select>
+    <div className="language-flags" role="group" aria-label={t('Idioma')} aria-describedby={details ? `${id}-help` : undefined}>
+      {languages.map((language) => <button key={language.locale} type="button" className="language-flag"
+        lang={language.locale} aria-label={language.label} title={language.label} aria-pressed={locale === language.locale}
+        onClick={() => setPreference(language.locale)}>
+        <img src={language.flag} width="36" height="24" alt="" />
+      </button>)}
+    </div>
     {details && <p id={`${id}-help`}>{t('Idioma atual: {language}. Sua escolha é salva neste navegador.', { language: locale === 'en' ? 'English' : 'Português' })}</p>}
   </div>;
 }

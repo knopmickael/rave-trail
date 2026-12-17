@@ -1,0 +1,31 @@
+.about-content { padding: clamp(24px, 5vw, 56px); border: 1px solid #d8c9af; border-radius: 16px; background: #fff9ef; color: #233b38; font-family: var(--font-ui); line-height: 1.7; }
+.about-content :is(h1, h2, h3) { line-height: 1.25; color: #48210e; }
+.about-content h1 { margin: 8px 0 20px; font-size: clamp(32px, 5vw, 48px); }
+.about-content h2 { margin: 0 0 16px; font-size: clamp(24px, 3vw, 30px); }
+.about-content h3 { margin: 0 0 10px; font-size: 19px; }
+.about-content p { margin: 0 0 16px; }
+.about-content a:not(.play-link) { color: #9a3d0b; text-underline-offset: 3px; }
+.about-content :is(a, summary):focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 4px; }
+.about-content .eyebrow { margin: 0; color: #9a3d0b; font-size: 14px; font-weight: 700; }
+.about-content .about-intro > p:not(.eyebrow) { font-size: 18px; }
+.about-content > section { margin-top: 44px; }
+.about-content .features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.about-content .features li { padding: 20px; border: 1px solid #dfcba3; border-radius: 10px; background: #fff4df; }
+.about-content .features p { margin-bottom: 0; }
+.about-content .steps { padding-left: 24px; }
+.about-content .steps li + li { margin-top: 12px; }
+.about-content details { padding: 16px 0; border-bottom: 1px solid #dfcba3; }
+.about-content summary { color: #48210e; font-weight: 650; cursor: pointer; }
+.about-content details p { margin: 12px 0 0; }
+.about-content .about-footer { margin-top: 44px; padding-top: 24px; border-top: 1px solid #dfcba3; }
+.about-content .about-footer p { margin: 16px 0 0; font-size: 14px; }
+.game-help-page { width: min(100%, 960px); margin-inline: auto; padding: var(--page-block-inset) var(--page-inset); }
+.game-help-tools { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+.game-help-tools > .fantasy-button.compact { width: auto; margin-top: 0; }
+.game-help-tools > .language-selector { flex: 0 0 auto; }
+.game-help-page .about-content { box-shadow: 0 12px 40px #132f4333; }
+@media (max-width: 600px) {
+  .about-content { padding: 24px 20px; }
+  .about-content .features { grid-template-columns: minmax(0, 1fr); }
+  .about-content .about-intro > p:not(.eyebrow) { font-size: 16px; }
+}

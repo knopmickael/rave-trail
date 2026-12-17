@@ -53,7 +53,7 @@ it('troca o idioma durante o combo sem alterar ações, estado canônico ou coma
   expect(screen.getByRole('status')).toHaveTextContent('Choose an enemy for Simple Strike.');
   await user.click(screen.getByRole('button', { name: 'Target: Road Raider I' }));
   expect(screen.getByRole('button', { name: 'Remove action 1' })).toBeInTheDocument();
-  await user.selectOptions(screen.getByLabelText('Language'), 'pt-BR');
+  await user.click(screen.getByRole('button', { name: 'Português' }));
   expect(screen.getByRole('button', { name: 'Remover ação 1' })).toBeInTheDocument();
   expect(record).toEqual(original);
   await user.click(endTurn());
